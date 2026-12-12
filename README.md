@@ -82,6 +82,13 @@ Layers: weather risk (with load rules applied), wind, rain, snow, cloud cover an
 
 Validation: departure must be between now and 7 days ahead (keeps ETA + 48 h inside the forecast range), load must be 0–80,000 lb, and the checkpoint interval can be one of the 10, 25 or 50 mile presets or any custom value from 5 to 100 miles.
 
+## External API notes
+
+- **OpenRouteService** now lives at `api.heigit.org` (`/openrouteservice/v2/directions`, `/pelias/v1/autocomplete`); `api.openrouteservice.org` was retired on 2026-11-24. The base URL can be overridden with `ORS_BASE_URL`.
+- Requests avoid `continue_straight` and unlimited snap radiuses. Either one pushes ORS off its fast preprocessed graph, and a cross-country truck route then takes about 60 s instead of 1 s.
+- Detour via points can make ORS drive out to a road and turn back, so any such out-and-back spur longer than 1.5 mi is cut out of the geometry, and its distance and time are subtracted.
+- **Open-Meteo**'s free tier counts every location as one call: 600 per minute, 5,000 per hour and 10,000 per day. Points are snapped to a 0.05° grid (about the forecast models' resolution), so checkpoints, overlapping routes and the heatmap share fetches, and the heatmap is capped at 220 points. A long trip costs about 300 calls, and a repeat within 30 minutes costs none. For heavier use, set `OPEN_METEO_URL` to the customer API and add `OPEN_METEO_API_KEY`.
+
 ## Architecture and scaling
 
 - **Stateless API.** Both endpoints take the full trip, so any instance can serve any request and the app scales horizontally behind a load balancer.
