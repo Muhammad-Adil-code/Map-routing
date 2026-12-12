@@ -67,8 +67,10 @@ class Weather:
     rain_in_hr: float
     snow_in_hr: float
     gust_mph: float | None = None
+    wind_dir_deg: float | None = None
     temperature_f: float | None = None
     weather_code: int | None = None
+    cloud_pct: float | None = None
 
 
 @dataclass

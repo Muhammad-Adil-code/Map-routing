@@ -24,7 +24,13 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+# e.g. ^https://truck-routing-.*\.vercel\.app$ for Vercel preview deployments
 CORS_ALLOWED_ORIGIN_REGEXES = env_list("CORS_ALLOWED_ORIGIN_REGEXES")
+
+if not DEBUG:
+    # Railway and Vercel terminate TLS at their proxy.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -39,6 +45,16 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+SILENCED_SYSTEM_CHECKS = [
+    # Stateless JSON API: no cookies, sessions or forms, so CSRF does not apply.
+    "security.W003",
+    # TLS, redirects and HSTS are handled by the hosting proxy; an in-app
+    # redirect would also break the platform's plain-HTTP health check.
+    "security.W004",
+    "security.W008",
 ]
 
 ROOT_URLCONF = "config.urls"

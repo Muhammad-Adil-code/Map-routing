@@ -25,11 +25,13 @@ logger = logging.getLogger(__name__)
 HOURLY_FIELDS = (
     "wind_speed_10m",
     "wind_gusts_10m",
+    "wind_direction_10m",
     "rain",
     "showers",
     "snowfall",
     "temperature_2m",
     "weather_code",
+    "cloud_cover",
 )
 BATCH_SIZE = 100
 CACHE_SECONDS = 30 * 60
@@ -41,10 +43,12 @@ class HourlySeries:
     start: int  # unix time of the first hour
     wind: list[float]
     gust: list[float]
+    direction: list[float]  # degrees the wind blows FROM (meteorological)
     rain: list[float]  # rain + showers, in/hr
     snow: list[float]  # snowfall, in/hr
     temperature: list[float]
     code: list[int]
+    cloud: list[float]  # total cloud cover, %
 
     def at(self, when: float) -> Weather:
         """Conditions at a moment, linearly interpolated between hours."""
@@ -62,8 +66,10 @@ class HourlySeries:
             rain_in_hr=pick(self.rain),
             snow_in_hr=pick(self.snow),
             gust_mph=pick(self.gust),
+            wind_dir_deg=self.direction[round(position)],
             temperature_f=pick(self.temperature),
             weather_code=self.code[round(position)],
+            cloud_pct=pick(self.cloud),
         )
 
 
@@ -115,10 +121,12 @@ def _fetch_batch(points: list[tuple[float, float]], start: int, end: int) -> lis
                 start=int(hourly["time"][0]),
                 wind=_clean(hourly["wind_speed_10m"]),
                 gust=_clean(hourly["wind_gusts_10m"]),
+                direction=_clean(hourly["wind_direction_10m"]),
                 rain=[r + s for r, s in zip(rain, showers)],
                 snow=_clean(hourly["snowfall"]),
                 temperature=_clean(hourly["temperature_2m"]),
                 code=[int(value or 0) for value in hourly["weather_code"]],
+                cloud=_clean(hourly["cloud_cover"]),
             )
         )
     return series

@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mockup v2: Weather-aware truck routing</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root {
+    --low: #3f9a5c; --moderate: #e0a526; --high: #ee6a24; --severe: #d32f2f; --notravel: #6a1b4d;
+    --accent: #0b3d4c; --accent-ink: #fff;
+    --sans: "Schibsted Grotesk", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  [data-theme="day"] { --bg: #ffffff; --bg-2: #f5f6f7; --ink: #111518; --ink-2: #505a61; --ink-3: #8b949a; --rule: #e4e7ea; --panel-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(17,21,24,.08); --sel: #eef4f5; }
+  [data-theme="night"], [data-theme="satellite"] { --bg: #12171a; --bg-2: #1a2125; --ink: #eef2f3; --ink-2: #a5b0b6; --ink-3: #6c787f; --rule: #263036; --panel-shadow: 0 8px 28px rgba(0,0,0,.45); --sel: #182a30; --accent: #2bb3a3; --accent-ink: #062320; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--sans); color: var(--ink); background: var(--bg); font-size: 14px; -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 400px 1fr; height: 100vh; }
+
+  .sheet { background: var(--bg); border-right: 1px solid var(--rule); overflow-y: auto; z-index: 2; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 16px 22px; border-bottom: 1px solid var(--rule); }
+  .logo { display: flex; gap: 3px; }
+  .logo i { width: 7px; height: 7px; border-radius: 50%; }
+  .top b { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+  .top span { color: var(--ink-3); font-size: 13px; }
+  .label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  section { padding: 18px 22px; border-bottom: 1px solid var(--rule); }
+
+  .trip { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+  .stop { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: center; padding: 10px 12px; }
+  .stop + .stop { border-top: 1px solid var(--rule); }
+  .stop i { width: 10px; height: 10px; border-radius: 50%; border: 2.5px solid var(--ink); justify-self: center; }
+  .stop i.end { background: var(--ink); border-radius: 2px; }
+  .stop input { all: unset; width: 100%; font-size: 15px; font-weight: 500; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .box { border: 1px solid var(--rule); border-radius: 10px; padding: 9px 12px; }
+  .box .v { font-family: var(--mono); font-size: 14px; font-weight: 500; margin-top: 3px; }
+  .box .v small { color: var(--ink-3); }
+  .weight { margin-top: 10px; }
+  .scale { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--bg-2) 0 37.5%, color-mix(in srgb, var(--moderate) 45%, var(--bg-2)) 37.5% 50%, color-mix(in srgb, var(--high) 45%, var(--bg-2)) 50%); margin: 12px 0 18px; }
+  .scale .k { position: absolute; top: -5px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--bg); border: 3px solid var(--ink); }
+  .scale em { position: absolute; top: 11px; font: 10px var(--mono); color: var(--ink-3); font-style: normal; transform: translateX(-50%); }
+  .rule-note { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+  .rule-note b { color: var(--high); }
+  .actions { display: flex; gap: 10px; align-items: end; justify-content: space-between; margin-top: 14px; }
+  .seg { display: inline-flex; background: var(--bg-2); border-radius: 8px; padding: 3px; }
+  .seg button { all: unset; cursor: pointer; font: 500 12px var(--mono); padding: 6px 10px; border-radius: 6px; color: var(--ink-2); }
+  .seg button.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  [data-theme="night"] .seg button.on, [data-theme="satellite"] .seg button.on { background: #2a343a; }
+  .go { all: unset; cursor: pointer; background: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 10px 16px; border-radius: 8px; }
+
+  .rec { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+  .shield { width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--low) 16%, transparent); color: var(--low); display: grid; place-items: center; font-weight: 700; }
+  .rec h2 { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .rec p { color: var(--ink-2); font-size: 13px; line-height: 1.45; margin-top: 3px; }
+  .trade { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .pill { font: 500 11.5px var(--mono); padding: 4px 8px; border-radius: 6px; background: var(--bg-2); }
+  .pill.good { color: var(--low); } .pill.cost { color: var(--ink-2); }
+
+  .route { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 12px; padding: 14px 22px; border-bottom: 1px solid var(--rule); cursor: pointer; position: relative; }
+  .route:hover { background: var(--bg-2); }
+  .route.sel { background: var(--sel); }
+  .route.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .badge { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font: 600 13px var(--mono); background: var(--bg-2); }
+  .route.sel .badge { background: var(--accent); color: var(--accent-ink); }
+  .route h3 { font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .tag { font: 600 10px var(--sans); letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: color-mix(in srgb, var(--low) 16%, transparent); color: var(--low); }
+  .tag.warn { background: color-mix(in srgb, var(--notravel) 18%, transparent); color: var(--severe); }
+  .route p { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .time { text-align: right; font-family: var(--mono); }
+  .time strong { display: block; font-size: 16px; font-weight: 600; }
+  .time span { font-size: 11px; color: var(--ink-3); }
+  .ribbon { grid-column: 2 / 4; display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 10px; gap: 1.5px; }
+  .tally { grid-column: 2 / 4; display: flex; gap: 12px; margin-top: 7px; font: 11px var(--mono); color: var(--ink-2); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font: 11.5px var(--mono); }
+  th { text-align: left; font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  td { padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .r { text-align: right; }
+  tr.hot td { cursor: pointer; } tr.hot:hover td { background: var(--bg-2); }
+  .chip { font: 600 10px var(--sans); padding: 2px 6px; border-radius: 4px; color: #fff; }
+
+  .stage { position: relative; }
+  #map { position: absolute; inset: 0; }
+  .float { position: absolute; background: var(--bg); color: var(--ink); border-radius: 12px; box-shadow: var(--panel-shadow); border: 1px solid var(--rule); }
+  .themes { top: 16px; left: 16px; padding: 4px; display: flex; gap: 2px; }
+  .themes button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+  .themes button.on { background: var(--accent); color: var(--accent-ink); }
+  .legend { top: 16px; right: 56px; padding: 10px 12px; width: 220px; }
+  .legend .ramp { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .legend .ramp i { flex: 1; }
+  .legend .names { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--ink-2); margin-top: 5px; }
+  .scrub { left: 16px; right: 16px; bottom: 16px; padding: 12px 16px; display: grid; grid-template-columns: auto auto 1fr auto; gap: 16px; align-items: center; }
+  .play { all: unset; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 12px; }
+  .clock { font-family: var(--mono); min-width: 112px; }
+  .clock strong { font-size: 15px; display: block; font-weight: 600; }
+  .clock span { font-size: 11px; color: var(--ink-3); }
+  .tl { position: relative; height: 42px; }
+  .tl .bars { position: absolute; left: 0; right: 0; top: 6px; height: 18px; display: flex; gap: 2px; align-items: end; }
+  .tl .bars i { flex: 1; border-radius: 2px 2px 0 0; }
+  .tl input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+  .tl .head { position: absolute; top: 0; width: 2px; height: 28px; background: var(--ink); margin-left: -1px; pointer-events: none; border-radius: 1px; }
+  .tl .ticks { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--ink-3); }
+  .maplibregl-popup-content { font-family: var(--sans); border-radius: 10px; padding: 12px 14px; background: var(--bg); color: var(--ink); box-shadow: var(--panel-shadow); }
+  .maplibregl-popup-tip { display: none; }
+  .pop h4 { font: 600 12px var(--mono); }
+  .pop dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; font: 11.5px var(--mono); margin-top: 8px; }
+  .pop dt { color: var(--ink-3); }
+  .pin { font: 600 11px var(--mono); background: var(--ink); color: var(--bg); padding: 4px 8px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sheet">
+    <div class="top">
+      <div class="logo"><i style="background:#e8505b"></i><i style="background:#2bb3a3"></i><i style="background:#2bb3a3"></i></div>
+      <b>Spotter</b><span>Weather-aware routing</span>
+    </div>
+    <section>
+      <div class="trip">
+        <div class="stop"><i></i><input value="Chicago, IL" /></div>
+        <div class="stop"><i class="end"></i><input value="Denver, CO" /></div>
+      </div>
+      <div class="grid2">
+        <div class="box"><div class="label">Departure</div><div class="v">Sat 12 Dec 06:00</div></div>
+        <div class="box"><div class="label">Load</div><div class="v">42,000 <small>lb</small></div></div>
+      </div>
+      <div class="weight">
+        <div class="scale"><div class="k" style="left:52.5%"></div><em style="left:37.5%">30k</em><em style="left:50%">40k</em><em style="left:97%">80k</em></div>
+        <p class="rule-note">Load is over 40,000 lb, so <b>35–44 mph wind counts as Severe</b> and 45 mph or more is No Travel.</p>
+      </div>
+      <div class="actions">
+        <div><div class="label" style="margin-bottom:6px">Checkpoints every</div><div class="seg"><button>10 mi</button><button class="on">25 mi</button><button>50 mi</button></div></div>
+        <button class="go">Plan routes</button>
+      </div>
+    </section>
+    <section id="rec"></section>
+    <div id="routes"></div>
+    <section>
+      <div class="label" id="logtitle"></div>
+      <table><thead><tr><th>Mile</th><th>ETA</th><th class="r">Wind</th><th class="r">Rain</th><th class="r">Snow</th><th class="r">Risk</th></tr></thead><tbody id="log"></tbody></table>
+    </section>
+  </aside>
+  <main class="stage">
+    <div id="map"></div>
+    <div class="float themes" id="themes">
+      <button data-t="day" class="on">Day</button><button data-t="night">Night</button><button data-t="satellite">Satellite</button>
+    </div>
+    <div class="float legend">
+      <div class="label">Weather risk · 42,000 lb</div>
+      <div class="ramp"><i style="background:var(--low)"></i><i style="background:var(--moderate)"></i><i style="background:var(--high)"></i><i style="background:var(--severe)"></i><i style="background:var(--notravel)"></i></div>
+      <div class="names"><span>Low</span><span>Mod</span><span>High</span><span>Severe</span><span>No</span></div>
+    </div>
+    <div class="float scrub">
+      <button class="play" id="play">▶</button>
+      <div class="clock"><strong id="clock"></strong><span id="rel"></span></div>
+      <div class="tl"><div class="bars" id="bars"></div><div class="head" id="head"></div><input type="range" id="hour" min="0" max="48" value="8" /><div class="ticks"><span>now</span><span>+12h</span><span>+24h</span><span>+36h</span><span>+48h</span></div></div>
+      <div class="seg" id="metric"><button class="on">Risk</button><button>Wind</button><button>Rain</button><button>Snow</button></div>
+    </div>
+  </main>
+</div>
+<script>
+const COLORS = { low: "#3f9a5c", moderate: "#e0a526", high: "#ee6a24", severe: "#d32f2f", no_travel: "#6a1b4d" };
+const LABEL = { low: "Low", moderate: "Mod", high: "High", severe: "Severe", no_travel: "No Travel" };
+const ORDER = ["no_travel", "severe", "high", "moderate", "low"];
+const DAYS = ["Sat", "Sun", "Mon", "Tue"];
+const fmtH = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
+const clock = h => { const m = Math.round((6 + h) * 60); return `${DAYS[Math.floor(m / 1440)]} ${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
+const STYLES = {
+  day: "https://tiles.openfreemap.org/styles/liberty",
+  night: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  satellite: { version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      img: { type: "raster", tileSize: 256, maxzoom: 18, attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"] },
+      ref: { type: "raster", tileSize: 256, tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"] },
+      roads: { type: "raster", tileSize: 256, tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"] } },
+    layers: [{ id: "img", type: "raster", source: "img", paint: { "raster-saturation": -0.25, "raster-brightness-max": 0.85 } },
+             { id: "roads", type: "raster", source: "roads", paint: { "raster-opacity": 0.55 } },
+             { id: "ref", type: "raster", source: "ref" }] },
+};
+
+let routes = [], selected = null, hour = 8, metric = "Risk", theme = "day";
+
+// Synthetic weather field, the same one used to build the sample checkpoints.
+function field(lon, lat, h) {
+  const cx = -103 + h * 0.28, cy = 41.2 - h * 0.03;
+  const wind = 12 + 42 * Math.exp(-(((lon - cx) / 2.6) ** 2 + ((lat - cy) / 1.2) ** 2));
+  const rain = 0.35 * Math.exp(-(((lon + 90) / 2) ** 2 + ((lat - 38.8) / 1) ** 2));
+  const snow = h > 20 ? 1.6 * Math.exp(-(((lon + 104) / 1.2) ** 2 + ((lat - 40.3) / 0.8) ** 2)) : 0;
+  const band = (v, b) => { const e = [0, ...b]; for (let i = 0; i < 4; i++) if (v < e[i + 1]) return i + (v - e[i]) / (e[i + 1] - e[i]); return 4; };
+  let w = band(wind, [25, 35, 45, 55]); if (w >= 3 && w < 4) w = 4; else if (w >= 2 && w < 3) w = 3;
+  return { risk: Math.max(w, band(rain, [.1, .25, .5, 1]), band(snow, [.5, 1, 2, 3])), wind, rain, snow };
+}
+const grid = []; for (let lon = -106.5; lon <= -86.5; lon += 0.4) for (let lat = 37; lat <= 43.6; lat += 0.4) grid.push([+lon.toFixed(2), +lat.toFixed(2)]);
+// Precompute all 49 hours into one FeatureCollection; the slider only swaps which property is read.
+const heatFC = { type: "FeatureCollection", features: grid.map(([lon, lat]) => {
+  const p = {}; for (let h = 0; h <= 48; h++) { const f = field(lon, lat, h); p["r" + h] = f.risk / 4; p["w" + h] = Math.max(0, (f.wind - 15) / 45); p["p" + h] = Math.min(1, f.rain / 0.6); p["s" + h] = Math.min(1, f.snow / 2.5); }
+  return { type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: p };
+}) };
+const prefix = () => ({ Risk: "r", Wind: "w", Rain: "p", Snow: "s" })[metric];
+
+function rank(rs) {
+  const key = r => [r.miles.no_travel, r.miles.severe, r.miles.high, +r.avg.toFixed(2), r.dur];
+  return [...rs].sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 5; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
+}
+
+function renderSheet() {
+  const ordered = rank(routes), best = ordered[0], fastest = [...routes].sort((a, b) => a.dur - b.dur)[0];
+  const extra = (best.dur - fastest.dur) / 3600, avoided = fastest.miles.severe + fastest.miles.no_travel;
+  document.getElementById("rec").innerHTML = `<div class="rec"><div class="shield">✓</div><div>
+    <div class="label">Recommended</div><h2>Route ${best.id} ${best.name}</h2>
+    <p>No Severe or High-risk miles. The fastest route (${fastest.id}, ${fastest.name}) crosses ${avoided} miles of Severe / No Travel wind in Nebraska.</p>
+    <div class="trade"><span class="pill good">−${avoided} mi Severe+</span><span class="pill cost">+${fmtH(extra)} drive</span></div></div></div>`;
+  document.getElementById("routes").innerHTML = ordered.map(r => {
+    const ribbon = ORDER.slice().reverse().filter(k => r.miles[k]).map(k => `<i style="flex:${r.miles[k]};background:${COLORS[k]}"></i>`).join("");
+    const tally = ["no_travel", "severe", "high"].map(k => `<span><span class="dot" style="background:${COLORS[k]}"></span>${Math.round(r.miles[k])} ${k === "no_travel" ? "no-go" : k}</span>`).join("");
+    const tag = r === best ? '<span class="tag">Safest</span>' : r.miles.no_travel ? '<span class="tag warn">No Travel</span>' : "";
+    return `<div class="route ${r.id === selected ? "sel" : ""}" data-id="${r.id}"><div class="badge">${r.id}</div>
+      <div><h3>${r.name}${tag}</h3><p>${r.roads} · ${r.mi.toLocaleString()} mi</p></div>
+      <div class="time"><strong>${fmtH(r.dur / 3600)}</strong><span>arrive ${clock(r.dur / 3600)}</span></div>
+      <div class="ribbon">${ribbon}</div><div class="tally">${tally}<span style="margin-left:auto">avg ${r.avg.toFixed(2)}</span></div></div>`;
+  }).join("");
+  document.querySelectorAll(".route").forEach(el => el.onclick = () => select(el.dataset.id));
+  const r = routes.find(x => x.id === selected);
+  document.getElementById("logtitle").textContent = `Checkpoints · Route ${r.id} · every 25 mi`;
+  document.getElementById("log").innerHTML = r.cps.map((c, i) => `<tr class="hot" data-i="${i}"><td>${Math.round(c.mile)}</td><td>${clock(c.h)}</td><td class="r">${c.wind} mph</td><td class="r">${c.rain.toFixed(2)}</td><td class="r">${c.snow.toFixed(1)}</td><td class="r"><span class="chip" style="background:${COLORS[c.lvl]}">${LABEL[c.lvl]}</span></td></tr>`).join("");
+  document.querySelectorAll("tr.hot").forEach(el => el.onclick = () => { const c = r.cps[+el.dataset.i]; map.flyTo({ center: [c.lon, c.lat], zoom: 8.5, duration: 900 }); showPop(c); });
+}
+
+function segments() {
+  // Selected route split at checkpoints; each stretch takes the worse end level (as the backend does).
+  const r = routes.find(x => x.id === selected), rankOf = k => 4 - ORDER.indexOf(k);
+  const idx = []; let from = 0;
+  for (const c of r.cps) {
+    let best = from, bestD = Infinity;
+    for (let j = from; j < r.coords.length; j++) { const d = (r.coords[j][0] - c.lon) ** 2 + (r.coords[j][1] - c.lat) ** 2; if (d < bestD) { bestD = d; best = j; } else if (d > bestD + 0.5) break; }
+    idx.push(best); from = best;
+  }
+  const features = [];
+  for (let i = 0; i < r.cps.length - 1; i++) {
+    const a = r.cps[i], b = r.cps[i + 1], lvl = rankOf(a.lvl) >= rankOf(b.lvl) ? a.lvl : b.lvl;
+    const pts = [[a.lon, a.lat], ...r.coords.slice(idx[i] + 1, idx[i + 1]), [b.lon, b.lat]];
+    features.push({ type: "Feature", properties: { lvl }, geometry: { type: "LineString", coordinates: pts } });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+const map = new maplibregl.Map({ container: "map", style: STYLES.day, center: [-96, 40.2], zoom: 5, attributionControl: { compact: true } });
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+const popup = new maplibregl.Popup({ closeButton: false, offset: 14, maxWidth: "260px" });
+function showPop(c) {
+  popup.setLngLat([c.lon, c.lat]).setHTML(`<div class="pop"><h4>Mile ${Math.round(c.mile)} · ETA ${clock(c.h)}</h4><dl>
+    <dt>Wind</dt><dd>${c.wind} mph</dd><dt>Rain</dt><dd>${c.rain.toFixed(2)} in/hr</dd><dt>Snow</dt><dd>${c.snow.toFixed(1)} in/hr</dd>
+    <dt>Risk</dt><dd style="color:${COLORS[c.lvl]};font-weight:600">${LABEL[c.lvl]}</dd></dl>${c.why.length ? `<p style="font-size:11.5px;margin-top:8px;opacity:.75">${c.why.join(" · ")}</p>` : ""}</div>`).addTo(map);
+}
+
+function addLayers() {
+  const before = theme === "satellite" ? "ref" : map.getStyle().layers.find(l => l.type === "symbol")?.id;
+  map.addSource("heat", { type: "geojson", data: heatFC });
+  map.addLayer({ id: "heat", type: "heatmap", source: "heat", paint: {
+    "heatmap-weight": ["get", prefix() + hour],
+    "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 4, 1.0, 9, 1.8],
+    "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], 4, 18, 8, 160],
+    "heatmap-opacity": theme === "day" ? 0.75 : 0.72,
+    "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(0,0,0,0)", 0.15, "rgba(63,154,92,0.25)", 0.35, "rgba(224,165,38,0.6)", 0.6, "rgba(238,106,36,0.75)", 0.85, "rgba(211,47,47,0.85)", 1, "rgba(106,27,77,0.9)"],
+  } }, before);
+  map.addSource("routes", { type: "geojson", data: { type: "FeatureCollection", features: routes.map(r => ({ type: "Feature", properties: { id: r.id }, geometry: { type: "LineString", coordinates: r.coords } })) } });
+  const casing = theme === "day" ? "#ffffff" : "#0b1012";
+  map.addLayer({ id: "alt-case", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": casing, "line-width": 7 } });
+  map.addLayer({ id: "alt", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": theme === "day" ? "#8a969d" : "#7d8a91", "line-width": 4 } });
+  map.addSource("seg", { type: "geojson", data: segments() });
+  map.addLayer({ id: "seg-case", type: "line", source: "seg", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": casing, "line-width": 10 } });
+  map.addLayer({ id: "seg", type: "line", source: "seg", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": ["match", ["get", "lvl"], "low", COLORS.low, "moderate", COLORS.moderate, "high", COLORS.high, "severe", COLORS.severe, COLORS.no_travel], "line-width": 6 } });
+  map.addSource("cps", { type: "geojson", data: cpsFC() });
+  map.addLayer({ id: "cps", type: "circle", source: "cps", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 6, 4, 9, 7], "circle-color": casing, "circle-stroke-width": 2.5, "circle-stroke-color": ["match", ["get", "lvl"], "low", COLORS.low, "moderate", COLORS.moderate, "high", COLORS.high, "severe", COLORS.severe, COLORS.no_travel] } });
+  map.addSource("truck", { type: "geojson", data: truckAt(hour) });
+  map.addLayer({ id: "truck-halo", type: "circle", source: "truck", paint: { "circle-radius": 16, "circle-color": theme === "day" ? "#0b3d4c" : "#2bb3a3", "circle-opacity": 0.2 } });
+  map.addLayer({ id: "truck", type: "circle", source: "truck", paint: { "circle-radius": 7, "circle-color": theme === "day" ? "#0b3d4c" : "#2bb3a3", "circle-stroke-width": 2.5, "circle-stroke-color": "#fff" } });
+}
+const cpsFC = () => { const r = routes.find(x => x.id === selected); return { type: "FeatureCollection", features: r.cps.map((c, i) => ({ type: "Feature", properties: { i, lvl: c.lvl }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })) }; };
+function truckAt(h) {
+  const r = routes.find(x => x.id === selected), cps = r.cps;
+  if (h >= cps[cps.length - 1].h) return { type: "Point", coordinates: [cps.at(-1).lon, cps.at(-1).lat] };
+  const i = cps.findIndex((c, k) => cps[k + 1] && cps[k + 1].h > h), a = cps[i], b = cps[i + 1], t = (h - a.h) / (b.h - a.h);
+  return { type: "Point", coordinates: [a.lon + (b.lon - a.lon) * t, a.lat + (b.lat - a.lat) * t] };
+}
+
+function select(id) {
+  selected = id; renderSheet();
+  if (!map.getSource("seg")) return;
+  map.getSource("seg").setData(segments()); map.getSource("cps").setData(cpsFC()); map.getSource("truck").setData(truckAt(hour));
+  map.setFilter("alt", ["!=", ["get", "id"], id]); map.setFilter("alt-case", ["!=", ["get", "id"], id]);
+}
+function setHour(h) {
+  hour = h;
+  document.getElementById("head").style.left = (h / 48 * 100) + "%";
+  document.getElementById("clock").textContent = clock(h);
+  document.getElementById("rel").textContent = h ? `departure + ${h} h` : "departure";
+  if (map.getLayer("heat")) { map.setPaintProperty("heat", "heatmap-weight", ["get", prefix() + h]); map.getSource("truck").setData(truckAt(h)); }
+}
+function renderBars() {
+  // Bar height: share of the corridor at High or worse (or above a threshold for raw metrics); colour: worst value.
+  const key = { Risk: "risk", Wind: "wind", Rain: "rain", Snow: "snow" }[metric];
+  const limit = { Risk: 2, Wind: 35, Rain: 0.25, Snow: 1 }[metric];
+  const cells = grid.filter((_, i) => i % 2 === 0);
+  const stats = Array.from({ length: 49 }, (_, h) => { const v = cells.map(([lo, la]) => field(lo, la, h)); return { share: v.filter(f => f[key] >= limit).length / v.length, worst: Math.max(...v.map(f => f.risk)) }; });
+  const max = Math.max(...stats.map(s => s.share)) || 1;
+  const col = s => s.worst < 1 ? COLORS.low : s.worst < 2 ? COLORS.moderate : s.worst < 3 ? COLORS.high : s.worst < 4 ? COLORS.severe : COLORS.no_travel;
+  document.getElementById("bars").innerHTML = stats.map(s => `<i style="height:${12 + 88 * s.share / max}%;background:${metric === "Risk" ? col(s) : "var(--accent)"};opacity:${0.45 + 0.55 * s.share / max}"></i>`).join("");
+}
+
+document.getElementById("hour").oninput = e => setHour(+e.target.value);
+let timer; document.getElementById("play").onclick = e => {
+  if (timer) { clearInterval(timer); timer = null; e.target.textContent = "▶"; return; }
+  e.target.textContent = "❚❚"; timer = setInterval(() => { const h = (hour + 1) % 49; document.getElementById("hour").value = h; setHour(h); }, 160);
+};
+document.querySelectorAll("#metric button").forEach(b => b.onclick = () => { document.querySelectorAll("#metric button").forEach(x => x.classList.toggle("on", x === b)); metric = b.textContent; renderBars(); setHour(hour); });
+document.querySelectorAll("#themes button").forEach(b => b.onclick = () => {
+  theme = b.dataset.t; document.documentElement.dataset.theme = theme;
+  document.querySelectorAll("#themes button").forEach(x => x.classList.toggle("on", x === b));
+  styleReady = false; map.setStyle(STYLES[theme], { diff: false }); renderBars();
+});
+let styleReady = false;
+function ensureLayers() { if (styleReady && routes.length && !map.getSource("heat")) { addLayers(); select(selected); } }
+map.on("style.load", () => { styleReady = true; ensureLayers(); });
+map.on("mouseenter", "cps", e => { map.getCanvas().style.cursor = "pointer"; showPop(routes.find(x => x.id === selected).cps[e.features[0].properties.i]); });
+map.on("mouseleave", "cps", () => { map.getCanvas().style.cursor = ""; popup.remove(); });
+map.on("click", "alt", e => select(e.features[0].properties.id));
+
+fetch("sample-routes.json").then(r => r.json()).then(data => {
+  routes = data; selected = rank(routes)[0].id;
+  renderSheet(); renderBars(); setHour(hour);
+  for (const [name, c] of [["Chicago", routes[0].coords[0]], ["Denver", routes[0].coords.at(-1)]]) {
+    const el = document.createElement("div"); el.className = "pin"; el.textContent = name;
+    new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -8] }).setLngLat(c).addTo(map);
+  }
+  ensureLayers();
+  map.fitBounds([[-106, 37.8], [-87, 42.6]], { padding: { top: 70, bottom: 120, left: 40, right: 40 } });
+});
+</script>
+</body>
+</html>

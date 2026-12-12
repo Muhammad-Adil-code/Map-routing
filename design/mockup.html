@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Design mockup: Weather-aware truck routing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root {
+    --paper: #f3efe6;
+    --paper-2: #ebe6da;
+    --ink: #16191b;
+    --ink-2: #4a4f52;
+    --ink-3: #8a8d8c;
+    --rule: #d8d1c2;
+    --teal: #0b3d4c;
+    --teal-2: #13606f;
+    --low: #5f8f6b;
+    --moderate: #c99a2e;
+    --high: #d9692b;
+    --severe: #b8312f;
+    --notravel: #3b1830;
+    --sans: "Schibsted Grotesk", system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --serif: "Instrument Serif", Georgia, serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--sans); color: var(--ink); background: var(--paper); font-size: 14px; -webkit-font-smoothing: antialiased; }
+  .app { display: grid; grid-template-columns: 420px 1fr; height: 100vh; }
+
+  /* ---------- Sheet (left panel) ---------- */
+  .sheet { border-right: 1px solid var(--rule); overflow-y: auto; display: flex; flex-direction: column; }
+  .masthead { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 24px 14px; border-bottom: 1px solid var(--ink); }
+  .brand { font-weight: 700; letter-spacing: -0.01em; font-size: 15px; }
+  .brand span { color: var(--teal-2); }
+  .meta { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+
+  .label { font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  section { padding: 18px 24px; border-bottom: 1px solid var(--rule); }
+
+  .legs { display: grid; grid-template-columns: 14px 1fr; column-gap: 12px; }
+  .rail { display: flex; flex-direction: column; align-items: center; padding: 15px 0; }
+  .rail i { width: 9px; height: 9px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); }
+  .rail i.end { background: var(--ink); border-radius: 1px; }
+  .rail b { flex: 1; width: 0; border-left: 1.5px dashed var(--ink-3); margin: 3px 0; }
+  .field { padding: 7px 0 9px; border-bottom: 1px solid var(--rule); }
+  .field:last-child { border-bottom: 0; }
+  .field input { all: unset; display: block; width: 100%; font-size: 16px; font-weight: 500; margin-top: 2px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 16px; }
+  .val { font-family: var(--mono); font-size: 15px; font-weight: 500; margin-top: 4px; }
+  .val small { color: var(--ink-3); font-size: 12px; }
+
+  .weight { margin-top: 16px; }
+  .scale { position: relative; height: 26px; margin-top: 8px; }
+  .scale .track { position: absolute; top: 8px; left: 0; right: 0; height: 4px; background: linear-gradient(90deg, var(--rule) 0 37.5%, #e3c79a 37.5% 50%, #e2a585 50% 100%); }
+  .scale .tick { position: absolute; top: 2px; height: 16px; border-left: 1px solid var(--ink-2); }
+  .scale .tick em { position: absolute; top: 17px; left: -14px; font: 10px var(--mono); color: var(--ink-3); font-style: normal; }
+  .scale .knob { position: absolute; top: 3px; width: 14px; height: 14px; margin-left: -7px; background: var(--ink); border-radius: 50%; box-shadow: 0 0 0 3px var(--paper); }
+  .hint { font-size: 12px; color: var(--ink-2); margin-top: 18px; }
+  .hint b { color: var(--severe); font-weight: 600; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 3px; overflow: hidden; }
+  .seg button { all: unset; cursor: pointer; font: 500 12px var(--mono); padding: 6px 10px; }
+  .seg button + button { border-left: 1px solid var(--ink); }
+  .seg button.on { background: var(--ink); color: var(--paper); }
+  .go { all: unset; cursor: pointer; background: var(--teal); color: #fff; font-weight: 600; padding: 10px 18px; border-radius: 3px; }
+
+  /* ---------- Routes ---------- */
+  .verdict { font-family: var(--serif); font-size: 23px; line-height: 1.18; margin-top: 8px; letter-spacing: -0.005em; }
+  .verdict em { color: var(--teal-2); }
+  .routes { padding: 0; }
+  .route { display: grid; grid-template-columns: 34px 1fr auto; column-gap: 14px; padding: 16px 24px; border-bottom: 1px solid var(--rule); cursor: pointer; position: relative; }
+  .route.sel { background: var(--paper-2); }
+  .route.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--teal); }
+  .letter { font: 600 20px var(--mono); line-height: 1; padding-top: 2px; }
+  .route h3 { font-size: 14px; font-weight: 600; }
+  .route p { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+  .tag { display: inline-block; font: 600 9.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border-radius: 2px; background: var(--teal); color: #fff; margin-left: 6px; vertical-align: 2px; }
+  .time { text-align: right; font-family: var(--mono); }
+  .time strong { display: block; font-size: 18px; font-weight: 600; }
+  .time span { font-size: 11.5px; color: var(--ink-3); }
+  .ribbon { grid-column: 2 / 4; display: flex; height: 7px; margin-top: 12px; gap: 1px; }
+  .ribbon i { display: block; height: 100%; }
+  .tally { grid-column: 2 / 4; display: flex; gap: 14px; margin-top: 7px; font: 11px var(--mono); color: var(--ink-2); }
+  .tally b { font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+
+  /* ---------- Checkpoint log ---------- */
+  .log { padding-bottom: 28px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-family: var(--mono); font-size: 11.5px; }
+  th { text-align: left; font: 600 9.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); padding: 6px 0; border-bottom: 1px solid var(--ink); }
+  td { padding: 7px 0; border-bottom: 1px solid var(--rule); }
+  td.r, th.r { text-align: right; }
+  .chip { display: inline-block; font: 600 10px var(--sans); padding: 2px 6px; border-radius: 2px; color: #fff; }
+
+  /* ---------- Map ---------- */
+  .stage { position: relative; }
+  #map { position: absolute; inset: 0; }
+  .float { position: absolute; background: var(--paper); border: 1px solid var(--ink); border-radius: 3px; box-shadow: 4px 4px 0 rgba(22,25,27,0.08); }
+  .scrubber { left: 20px; right: 20px; bottom: 20px; padding: 12px 16px 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; }
+  .play { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; }
+  .clock { font-family: var(--mono); }
+  .clock strong { font-size: 16px; display: block; font-weight: 600; }
+  .clock span { font-size: 11px; color: var(--ink-3); }
+  .timeline { position: relative; height: 40px; }
+  .timeline .bar { position: absolute; left: 0; right: 0; top: 14px; height: 10px; display: flex; gap: 1px; }
+  .timeline .bar i { flex: 1; }
+  .timeline input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: ew-resize; }
+  .timeline .head { position: absolute; top: 4px; width: 2px; height: 30px; background: var(--ink); margin-left: -1px; pointer-events: none; }
+  .timeline .head::after { content: ""; position: absolute; top: -5px; left: -4px; border: 5px solid transparent; border-top-color: var(--ink); }
+  .timeline .hours { position: absolute; left: 0; right: 0; bottom: -4px; display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--ink-3); }
+  .metric { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .legend { position: absolute; top: 20px; right: 20px; padding: 10px 12px; width: 230px; }
+  .legend .ramp { display: flex; margin-top: 8px; height: 8px; }
+  .legend .ramp i { flex: 1; }
+  .legend .names { display: flex; justify-content: space-between; font: 10px var(--mono); color: var(--ink-2); margin-top: 5px; }
+  .note { position: absolute; top: 20px; left: 20px; padding: 8px 12px; font-size: 12px; max-width: 260px; }
+  .maplibregl-popup-content { font-family: var(--sans); border-radius: 3px; border: 1px solid var(--ink); box-shadow: 4px 4px 0 rgba(22,25,27,0.1); padding: 12px 14px; background: var(--paper); }
+  .maplibregl-popup-tip { display: none; }
+  .pop h4 { font: 600 12px var(--mono); }
+  .pop dl { display: grid; grid-template-columns: auto auto; gap: 3px 16px; font: 11.5px var(--mono); margin-top: 8px; }
+  .pop dt { color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sheet">
+    <header class="masthead">
+      <div class="brand">Spotter <span>/ Weather Routing</span></div>
+      <div class="meta">DISPATCH SHEET · 12 DEC</div>
+    </header>
+
+    <section>
+      <div class="legs">
+        <div class="rail"><i></i><b></b><i class="end"></i></div>
+        <div>
+          <div class="field"><div class="label">Origin</div><input value="Chicago, IL" /></div>
+          <div class="field"><div class="label">Destination</div><input value="Denver, CO" /></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div><div class="label">Departure</div><div class="val">Sat 12 Dec · 06:00 <small>CST</small></div></div>
+        <div><div class="label">Load</div><div class="val">42,000 <small>lb</small></div></div>
+      </div>
+      <div class="weight">
+        <div class="scale">
+          <div class="track"></div>
+          <div class="tick" style="left:37.5%"><em>30k</em></div>
+          <div class="tick" style="left:50%"><em>40k</em></div>
+          <div class="tick" style="left:100%"><em>80k</em></div>
+          <div class="knob" style="left:52.5%"></div>
+        </div>
+        <p class="hint">Over 40,000 lb: 35–44 mph wind counts as <b>Severe</b>; 45+ mph is No Travel.</p>
+      </div>
+      <div class="controls">
+        <div>
+          <div class="label" style="margin-bottom:6px">Checkpoint every</div>
+          <div class="seg"><button>10 mi</button><button class="on">25 mi</button><button>50 mi</button></div>
+        </div>
+        <button class="go">Plan routes →</button>
+      </div>
+    </section>
+
+    <section>
+      <div class="label">Recommendation</div>
+      <p class="verdict">Take <em>Route B via I-70</em>. It adds 41 minutes but avoids 75 Severe miles of crosswind on I-80 in Nebraska.</p>
+    </section>
+
+    <div class="routes" id="routes"></div>
+
+    <section class="log">
+      <div class="label">Checkpoints · Route B · every 25 mi</div>
+      <table id="log"><thead><tr><th>Mile</th><th>ETA</th><th class="r">Wind</th><th class="r">Rain</th><th class="r">Snow</th><th class="r">Risk</th></tr></thead><tbody></tbody></table>
+    </section>
+  </aside>
+
+  <main class="stage">
+    <div id="map"></div>
+    <div class="float note"><span class="label">Mockup</span><br />Sample data. The map, slider and route selection all respond to clicks.</div>
+    <div class="float legend">
+      <div class="label">Corridor risk · 42,000 lb</div>
+      <div class="ramp"><i style="background:var(--low)"></i><i style="background:var(--moderate)"></i><i style="background:var(--high)"></i><i style="background:var(--severe)"></i><i style="background:var(--notravel)"></i></div>
+      <div class="names"><span>Low</span><span>Mod</span><span>High</span><span>Sev</span><span>No</span></div>
+    </div>
+    <div class="float scrubber">
+      <button class="play" id="play" title="Play forecast">▶</button>
+      <div class="timeline" id="timeline">
+        <div class="bar" id="bar"></div>
+        <div class="head" id="head"></div>
+        <input type="range" min="0" max="48" value="9" id="hour" />
+        <div class="hours"><span>+0h</span><span>+6</span><span>+12</span><span>+18</span><span>+24</span><span>+30</span><span>+36</span><span>+42</span><span>+48h</span></div>
+      </div>
+      <div class="metric">
+        <div class="clock"><strong id="clock">Sat 15:00</strong><span id="rel">departure +9h</span></div>
+        <div class="seg"><button class="on">Risk</button><button>Wind</button><button>Rain</button><button>Snow</button></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const C = { low: "#5f8f6b", moderate: "#c99a2e", high: "#d9692b", severe: "#b8312f", no_travel: "#3b1830" };
+const routes = [
+  { id: "B", name: "via I-70", roads: "I-55 · I-70 · I-70", mi: 1092, time: "16 h 22 min", arrive: "Sun 22:22", rec: true,
+    miles: { low: 870, moderate: 172, high: 50, severe: 0, no_travel: 0 },
+    pts: [[-87.63,41.88],[-89.64,39.80],[-90.2,38.63],[-92.3,38.95],[-94.58,39.1],[-97.6,38.84],[-99.3,38.88],[-101.7,39.35],[-103.69,39.26],[-104.99,39.74]] },
+  { id: "A", name: "via I-80", roads: "I-88 · I-80 · I-76", mi: 1003, time: "15 h 41 min", arrive: "Sun 21:41",
+    miles: { low: 560, moderate: 168, high: 200, severe: 75, no_travel: 0 },
+    pts: [[-87.63,41.88],[-89.5,41.7],[-91.5,41.66],[-93.6,41.59],[-95.93,41.26],[-96.7,40.8],[-99.08,40.7],[-100.76,41.12],[-103.2,40.6],[-104.99,39.74]] },
+  { id: "C", name: "via US-36", roads: "I-80 · US-36 · I-70", mi: 1048, time: "17 h 05 min", arrive: "Sun 23:05",
+    miles: { low: 690, moderate: 233, high: 100, severe: 25, no_travel: 0 },
+    pts: [[-87.63,41.88],[-89.5,41.7],[-91.5,41.66],[-93.6,41.59],[-95.0,40.3],[-96.7,39.85],[-99.3,39.78],[-101.6,39.6],[-103.69,39.26],[-104.99,39.74]] },
+];
+let selected = "B";
+
+function renderRoutes() {
+  document.getElementById("routes").innerHTML = routes.map(r => {
+    const total = Object.values(r.miles).reduce((a, b) => a + b, 0);
+    const ribbon = Object.entries(r.miles).filter(([, v]) => v).map(([k, v]) => `<i style="flex:${v};background:${C[k]}"></i>`).join("");
+    const tally = ["severe", "high", "moderate"].map(k => `<span><span class="dot" style="background:${C[k]}"></span><b>${r.miles[k]}</b> ${k === "moderate" ? "mod" : k}</span>`).join("");
+    return `<div class="route ${r.id === selected ? "sel" : ""}" data-id="${r.id}">
+      <div class="letter">${r.id}</div>
+      <div><h3>${r.name}${r.rec ? '<span class="tag">Recommended</span>' : ""}</h3><p>${r.roads} · ${r.mi.toLocaleString()} mi</p></div>
+      <div class="time"><strong>${r.time}</strong><span>arrive ${r.arrive}</span></div>
+      <div class="ribbon">${ribbon}</div>
+      <div class="tally">${tally}<span style="margin-left:auto;color:var(--ink-3)">avg ${(r.miles.moderate + 2*r.miles.high + 3*r.miles.severe) / total > 0 ? ((r.miles.moderate + 2*r.miles.high + 3*r.miles.severe) / total).toFixed(2) : "0.00"}</span></div>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".route").forEach(el => el.onclick = () => { selected = el.dataset.id; renderRoutes(); paintRoutes(); });
+}
+
+const log = [
+  [0, "Sat 06:00", 9, 0, 0, "low"], [25, "Sat 06:28", 11, 0, 0, "low"], [50, "Sat 06:55", 14, 0.02, 0, "low"],
+  [75, "Sat 07:21", 18, 0.04, 0, "low"], [100, "Sat 07:48", 22, 0.12, 0, "moderate"], [125, "Sat 08:16", 27, 0.14, 0, "moderate"],
+  [150, "Sat 08:43", 31, 0.06, 0, "moderate"], [175, "Sat 09:10", 24, 0, 0, "low"], [200, "Sat 09:37", 37, 0, 0, "severe"],
+  [225, "Sat 10:05", 21, 0, 0, "low"],
+];
+document.querySelector("#log tbody").innerHTML = log.map(([m, eta, w, r, s, lvl]) =>
+  `<tr><td>${m}</td><td>${eta}</td><td class="r">${w} mph</td><td class="r">${r.toFixed(2)}</td><td class="r">${s.toFixed(1)}</td><td class="r"><span class="chip" style="background:${C[lvl]}">${lvl === "severe" ? "Severe" : lvl === "moderate" ? "Mod" : "Low"}</span></td></tr>`).join("");
+
+// Timeline: a strip showing corridor-wide peak risk per hour
+const bar = document.getElementById("bar");
+const peak = h => Math.max(0, 2.6 * Math.exp(-((h - 14) ** 2) / 60) + 0.9 * Math.exp(-((h - 36) ** 2) / 30));
+const ramp = v => v < 1 ? C.low : v < 2 ? C.moderate : v < 3 ? C.high : v < 4 ? C.severe : C.no_travel;
+bar.innerHTML = Array.from({ length: 49 }, (_, h) => `<i style="background:${ramp(peak(h))};opacity:${0.35 + peak(h) / 4}"></i>`).join("");
+
+// ---------- Map ----------
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  center: [-96.3, 40.2], zoom: 5.1, attributionControl: { compact: true },
+});
+
+function storm(h) {
+  // A synthetic wind system crossing the Plains from west to east over 48 h.
+  const cx = -103 + h * 0.28, cy = 41.2 - h * 0.03;
+  const feats = [];
+  for (let lon = -106; lon <= -86; lon += 0.45) for (let lat = 37.4; lat <= 43.2; lat += 0.45) {
+    const d = ((lon - cx) / 2.6) ** 2 + ((lat - cy) / 1.2) ** 2;
+    const v = 3.4 * Math.exp(-d) + 0.6 * Math.exp(-(((lon + 90) / 2) ** 2 + ((lat - 38.8) / 1) ** 2));
+    if (v > 0.25) feats.push({ type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties: { v } });
+  }
+  return { type: "FeatureCollection", features: feats };
+}
+
+function line(r) { return { type: "Feature", properties: { id: r.id }, geometry: { type: "LineString", coordinates: r.pts } }; }
+
+function paintRoutes() {
+  if (!map.getLayer("routes-sel")) return;
+  map.setFilter("routes-sel", ["==", ["get", "id"], selected]);
+  map.setFilter("routes-other", ["!=", ["get", "id"], selected]);
+}
+
+map.on("load", () => {
+  // Warm the basemap to match the sheet.
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === "background") map.setPaintProperty(layer.id, "background-color", "#efeae0");
+    if (layer.id.includes("water") && layer.type === "fill") map.setPaintProperty(layer.id, "fill-color", "#d9dfdc");
+  }
+  const firstLabel = map.getStyle().layers.find(l => l.type === "symbol")?.id;
+
+  map.addSource("heat", { type: "geojson", data: storm(9) });
+  map.addLayer({ id: "heat", type: "heatmap", source: "heat", paint: {
+    "heatmap-weight": ["/", ["get", "v"], 4],
+    "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 8, 1.6],
+    "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 4, 22, 8, 60],
+    "heatmap-opacity": 0.72,
+    "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"],
+      0, "rgba(95,143,107,0)", 0.12, "rgba(95,143,107,0.35)", 0.3, "#c99a2e", 0.55, "#d9692b", 0.8, "#b8312f", 1, "#3b1830"],
+  } }, firstLabel);
+
+  map.addSource("routes", { type: "geojson", data: { type: "FeatureCollection", features: routes.map(line) } });
+  map.addLayer({ id: "routes-other", type: "line", source: "routes", paint: { "line-color": "#16191b", "line-width": 2, "line-dasharray": [2, 1.5], "line-opacity": 0.45 }, layout: { "line-join": "round" } });
+  map.addLayer({ id: "routes-casing", type: "line", source: "routes", filter: ["==", ["get", "id"], "__"], paint: {} });
+  map.addLayer({ id: "routes-sel", type: "line", source: "routes", paint: { "line-color": "#0b3d4c", "line-width": 5 }, layout: { "line-join": "round", "line-cap": "round" } });
+
+  // Checkpoints on the selected route, coloured by risk.
+  const cps = routes[0].pts.map((p, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: p },
+    properties: { lvl: ["low","low","low","moderate","moderate","low","high","moderate","low","low"][i], mile: i * 120 } }));
+  map.addSource("cps", { type: "geojson", data: { type: "FeatureCollection", features: cps } });
+  map.addLayer({ id: "cps", type: "circle", source: "cps", paint: {
+    "circle-radius": 6, "circle-color": ["match", ["get", "lvl"], "low", C.low, "moderate", C.moderate, "high", C.high, "severe", C.severe, C.no_travel],
+    "circle-stroke-color": "#f3efe6", "circle-stroke-width": 2.5 } });
+
+  // Truck position at the slider hour.
+  map.addSource("truck", { type: "geojson", data: { type: "Point", coordinates: [-94.1, 39.05] } });
+  map.addLayer({ id: "truck-halo", type: "circle", source: "truck", paint: { "circle-radius": 14, "circle-color": "#0b3d4c", "circle-opacity": 0.15 } });
+  map.addLayer({ id: "truck", type: "circle", source: "truck", paint: { "circle-radius": 6, "circle-color": "#16191b", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+
+  for (const [name, coord] of [["Chicago", [-87.63, 41.88]], ["Denver", [-104.99, 39.74]]]) {
+    const el = document.createElement("div");
+    el.style.cssText = "font:600 11px 'JetBrains Mono',monospace;background:#16191b;color:#f3efe6;padding:3px 7px;border-radius:2px";
+    el.textContent = name.toUpperCase();
+    new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -6] }).setLngLat(coord).addTo(map);
+  }
+
+  const popup = new maplibregl.Popup({ closeButton: false, offset: 12 });
+  map.on("mouseenter", "cps", e => {
+    map.getCanvas().style.cursor = "pointer";
+    const p = e.features[0].properties;
+    popup.setLngLat(e.features[0].geometry.coordinates).setHTML(`<div class="pop"><h4>MILE ${p.mile} · ETA Sat 09:37</h4>
+      <dl><dt>Wind</dt><dd>37 mph (gust 49)</dd><dt>Rain</dt><dd>0.00 in/hr</dd><dt>Snow</dt><dd>0.0 in/hr</dd><dt>Risk</dt><dd style="color:${C[p.lvl]};font-weight:600">${p.lvl}</dd></dl>
+      <p style="font-size:11.5px;margin-top:8px;color:#4a4f52">Wind 37 mph with a load over 40,000 lb</p></div>`).addTo(map);
+  });
+  map.on("mouseleave", "cps", () => { map.getCanvas().style.cursor = ""; popup.remove(); });
+  paintRoutes();
+});
+
+// Slider: swap the heatmap hour; nothing is fetched.
+const hour = document.getElementById("hour"), head = document.getElementById("head");
+const days = ["Sat", "Sun", "Mon"];
+function setHour(h) {
+  head.style.left = (h / 48 * 100) + "%";
+  const abs = 6 + h;
+  document.getElementById("clock").textContent = `${days[Math.floor(abs / 24)]} ${String(abs % 24).padStart(2, "0")}:00`;
+  document.getElementById("rel").textContent = `departure +${h}h`;
+  if (map.getSource("heat")) map.getSource("heat").setData(storm(h));
+  const r = routes[0].pts, t = Math.min(1, h / 16.4) * (r.length - 1), i = Math.min(r.length - 2, Math.floor(t)), f = t - i;
+  if (map.getSource("truck")) map.getSource("truck").setData({ type: "Point", coordinates: [r[i][0] + (r[i+1][0] - r[i][0]) * f, r[i][1] + (r[i+1][1] - r[i][1]) * f] });
+}
+hour.oninput = e => setHour(+e.target.value);
+let timer;
+document.getElementById("play").onclick = e => {
+  if (timer) { clearInterval(timer); timer = null; e.target.textContent = "▶"; return; }
+  e.target.textContent = "❚❚";
+  timer = setInterval(() => { hour.value = (+hour.value + 1) % 49; setHour(+hour.value); }, 220);
+};
+renderRoutes(); setHour(9);
+</script>
+</body>
+</html>

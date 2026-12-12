@@ -76,10 +76,12 @@ def _weather_dict(value: Weather) -> dict:
     return {
         "wind_mph": round(value.wind_mph, 1),
         "gust_mph": round(value.gust_mph or 0.0, 1),
+        "wind_dir_deg": round(value.wind_dir_deg) if value.wind_dir_deg is not None else None,
         "rain_in_hr": round(value.rain_in_hr, 3),
         "snow_in_hr": round(value.snow_in_hr, 3),
         "temperature_f": round(value.temperature_f, 1) if value.temperature_f is not None else None,
         "weather_code": value.weather_code,
+        "cloud_pct": round(value.cloud_pct) if value.cloud_pct is not None else None,
     }
 
 
@@ -201,8 +203,11 @@ def heatmap(trip: TripRequest) -> dict:
                 "lat": lat,
                 "risk": [continuous_score(sample, trip.load_lb) for sample in samples],
                 "wind": [round(sample.wind_mph) for sample in samples],
+                "wind_dir": [round(sample.wind_dir_deg or 0) for sample in samples],
                 "rain": [round(sample.rain_in_hr, 3) for sample in samples],
                 "snow": [round(sample.snow_in_hr, 3) for sample in samples],
+                "temp": [round(sample.temperature_f or 0) for sample in samples],
+                "cloud": [round(sample.cloud_pct or 0) for sample in samples],
             }
         )
 
