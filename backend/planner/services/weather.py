@@ -34,6 +34,11 @@ HOURLY_FIELDS = (
     "cloud_cover",
 )
 BATCH_SIZE = 100
+# Points are snapped to a 0.05° (~3.5 mi) grid before fetching. That is about the
+# resolution of the forecast models behind Open-Meteo in North America, so it
+# loses no real detail, and it lets nearby checkpoints, overlapping routes and the
+# heatmap share one fetch. Open-Meteo counts every location as one API call.
+SNAP_DEG = 0.05
 CACHE_SECONDS = 30 * 60
 HOUR = 3600
 
@@ -77,6 +82,10 @@ def hour_floor(moment: datetime) -> int:
     return int(moment.timestamp()) // HOUR * HOUR
 
 
+def _snap(lon: float, lat: float) -> tuple[float, float]:
+    return (round(round(lon / SNAP_DEG) * SNAP_DEG, 2), round(round(lat / SNAP_DEG) * SNAP_DEG, 2))
+
+
 def _key(point: tuple[float, float], start: int, end: int) -> str:
     return f"wx:{point[1]:.2f}:{point[0]:.2f}:{start}:{end}"
 
@@ -101,12 +110,16 @@ def _fetch_batch(points: list[tuple[float, float]], start: int, end: int) -> lis
         "start_hour": stamp(start),
         "end_hour": stamp(end),
     }
+    if settings.OPEN_METEO_API_KEY:  # paid plan: higher limits on customer-api.open-meteo.com
+        params["apikey"] = settings.OPEN_METEO_API_KEY
     try:
         response = httpx.get(settings.OPEN_METEO_URL, params=params, timeout=settings.HTTP_TIMEOUT_SECONDS)
     except httpx.HTTPError as error:
         raise RoutingError(f"Weather service unreachable: {error}") from error
     if not response.is_success:
         reason = response.json().get("reason") if "json" in response.headers.get("content-type", "") else None
+        if response.status_code == 429:
+            raise RoutingError("The weather service is busy (rate limit). Try again in a minute.", status=503)
         raise RoutingError(f"Weather service error: {reason or response.status_code}")
 
     payload = response.json()
@@ -134,7 +147,7 @@ def _fetch_batch(points: list[tuple[float, float]], start: int, end: int) -> lis
 
 def forecasts(points: list[tuple[float, float]], start: int, end: int) -> list[HourlySeries]:
     """Hourly series covering [start, end] (unix hours) for each (lon, lat) point."""
-    rounded = [(round(lon, 2), round(lat, 2)) for lon, lat in points]
+    rounded = [_snap(lon, lat) for lon, lat in points]
     unique = list(dict.fromkeys(rounded))
     found: dict[tuple[float, float], HourlySeries] = {}
     missing = []

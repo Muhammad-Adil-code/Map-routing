@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -20,7 +21,12 @@ from .geo import METERS_PER_MILE, haversine_mi
 
 logger = logging.getLogger(__name__)
 
+# Paths on api.heigit.org (openrouteservice directions, Pelias geocoding).
+DIRECTIONS_PATH = "/openrouteservice/v2/directions"
+GEOCODE_PATH = "/pelias/v1/autocomplete"
 PROFILE = "driving-hgv"
+HIGHWAY_REF = re.compile(r"^(I|US|[A-Z]{2}|SR|CR|Hwy|Highway)[ -]?\d+[A-Z]?( (Bus|Business|Expr|Alt|Byp))?$")
+SNAP_RADIUS_M = 10_000
 ROUTE_CACHE_SECONDS = 60 * 60
 GEOCODE_CACHE_SECONDS = 24 * 60 * 60
 
@@ -44,7 +50,10 @@ class RouteGeometry:
 
     @property
     def summary(self) -> str:
-        return "via " + ", ".join(self.road_names[:3]) if self.road_names else "Direct route"
+        # Highway numbers (I 80, US 36, TX 183) say more to a driver than street names.
+        numbered = [name for name in self.road_names if HIGHWAY_REF.match(name)]
+        names = (numbered or self.road_names)[:3]
+        return "via " + ", ".join(names) if names else "Direct route"
 
 
 def _client() -> httpx.Client:
@@ -55,6 +64,16 @@ def _client() -> httpx.Client:
         timeout=settings.HTTP_TIMEOUT_SECONDS,
         headers={"Authorization": settings.ORS_API_KEY, "Accept": "application/json, application/geo+json"},
     )
+
+
+def _send(method, url: str, **kwargs) -> httpx.Response:
+    """Call ORS, turning network failures into a clean RoutingError."""
+    try:
+        return method(url, **kwargs)
+    except httpx.TimeoutException as exc:
+        raise RoutingError("The routing service took too long to answer. Try again.", status=504) from exc
+    except httpx.TransportError as exc:
+        raise RoutingError("Could not reach the routing service.", status=502) from exc
 
 
 def _raise_for_ors_error(response: httpx.Response) -> None:
@@ -87,8 +106,10 @@ def directions(waypoints: list[list[float]], alternatives: int = 0) -> list[Rout
         "coordinates": waypoints,
         "instructions": True,
         "geometry_simplify": False,
-        "continue_straight": True,  # no U-turns at via points
-        "radiuses": [-1] * len(waypoints),  # snap via points to the nearest road
+        # Snap points (including off-road detour via points) to a road within 10 km.
+        # Not `continue_straight` and not unlimited radiuses: either forces ORS off
+        # its fast preprocessed graph, and a cross-country route then takes ~60 s.
+        "radiuses": [SNAP_RADIUS_M] * len(waypoints),
     }
     if alternatives > 1:
         body["alternative_routes"] = {"target_count": alternatives, "weight_factor": 1.6, "share_factor": 0.6}
@@ -99,7 +120,7 @@ def directions(waypoints: list[list[float]], alternatives: int = 0) -> list[Rout
         return cached
 
     with _client() as client:
-        response = client.post(f"/v2/directions/{PROFILE}/geojson", json=body)
+        response = _send(client.post, f"{DIRECTIONS_PATH}/{PROFILE}/geojson", json=body)
     _raise_for_ors_error(response)
     routes = [_parse_feature(feature) for feature in response.json().get("features", [])]
     cache.set(cache_key, routes, ROUTE_CACHE_SECONDS)
@@ -121,8 +142,10 @@ def _parse_feature(feature: dict) -> RouteGeometry:
             start, end = step["way_points"]
             duration = float(step.get("duration", 0.0))
             name = (step.get("name") or "").strip()
-            if name and name != "-":
-                road_miles[name] += float(step.get("distance", 0.0)) / METERS_PER_MILE
+            # A step name can list several roads ("I 85, US 29"): credit each one.
+            for part in {p.strip() for p in (name or "").split(",")}:
+                if part and part != "-":
+                    road_miles[part] += float(step.get("distance", 0.0)) / METERS_PER_MILE
             lengths = [haversine_mi(coords[i], coords[i + 1]) for i in range(start, end)]
             total = sum(lengths)
             elapsed = seconds[start]
@@ -160,8 +183,9 @@ def geocode(query: str, size: int = 6) -> list[dict]:
         return cached
 
     with _client() as client:
-        response = client.get(
-            "/geocode/autocomplete",
+        response = _send(
+            client.get,
+            GEOCODE_PATH,
             params={"text": query, "size": size, "boundary.country": "US,CA,MX"},
         )
     _raise_for_ors_error(response)

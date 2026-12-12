@@ -162,3 +162,43 @@ def test_overlap_ratio_identical_and_disjoint():
     shifted = [[lon + 1.0, lat] for lon, lat in route]  # ~56 mi east
     assert geo.overlap_ratio(route, route) == 1.0
     assert geo.overlap_ratio(route, shifted) == 0.0
+
+
+# --- Detour spurs -------------------------------------------------------------
+
+def _route_from(points: list[tuple[float, float]], mph: float = 60) -> RouteGeometry:
+    miles = geo.cumulative_miles([list(p) for p in points])
+    seconds = [m / mph * 3600 for m in miles]
+    return RouteGeometry([list(p) for p in points], seconds, distance_mi=miles[-1], duration_s=seconds[-1], road_names=[])
+
+
+def _walk(start, bearing, miles, step=0.25):
+    return [geo.destination(start, bearing, i * step) for i in range(1, int(miles / step) + 1)]
+
+
+def test_trim_spurs_removes_out_and_back_via_point_detour():
+    from planner.services.alternatives import trim_spurs
+
+    start = (-100.0, 35.0)
+    north = [start, *_walk(start, 0, 20)]
+    junction = north[-1]
+    out = _walk(junction, 90, 5)  # drive 5 mi east to the via point...
+    across = geo.destination(out[-1], 0, 0.05)  # ...cross to the other carriageway...
+    back = _walk(across, 270, 5)  # ...and come back
+    rejoin = back[-1]
+    onward = _walk(rejoin, 0, 20)
+    route = _route_from(north + out + [across] + back + onward)
+    assert route.distance_mi == pytest.approx(50.05, abs=0.3)
+
+    trimmed = trim_spurs(route)
+    assert trimmed.distance_mi == pytest.approx(40, abs=0.5)
+    assert trimmed.duration_s == pytest.approx(40 * 60, abs=60)
+    assert trimmed.seconds == sorted(trimmed.seconds)
+    assert len(trimmed.coords) == len(trimmed.seconds)
+
+
+def test_trim_spurs_leaves_normal_routes_alone():
+    from planner.services.alternatives import trim_spurs
+
+    route = straight_route(120)
+    assert trim_spurs(route) is route

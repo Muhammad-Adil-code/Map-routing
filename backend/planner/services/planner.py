@@ -20,7 +20,7 @@ from .recommend import Candidate, rank
 from .risk import RiskLevel, Weather, continuous_score
 
 HEATMAP_HOURS = 48
-HEATMAP_MAX_POINTS = 360
+HEATMAP_MAX_POINTS = 220  # each point is one Open-Meteo call; the field is blurred client-side
 ROUTE_IDS = ("A", "B", "C")
 
 
