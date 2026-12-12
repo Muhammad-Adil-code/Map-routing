@@ -39,11 +39,7 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <header className="brand">
-          <span className="brand-mark" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
+          <img className="brand-mark" src="/favicon.svg" alt="" width={24} height={24} />
           <strong>Spotter</strong>
           <span>Weather routing</span>
         </header>

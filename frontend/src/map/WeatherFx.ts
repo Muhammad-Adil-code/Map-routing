@@ -197,6 +197,11 @@ export class WeatherFx {
         this.drops.push(drop);
       }
     }
+    // Shuffled, so thinning out at low zoom (drawing only the first N) is even.
+    for (let i = this.drops.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [this.drops[i], this.drops[j]] = [this.drops[j], this.drops[i]];
+    }
   }
 
   start() {
@@ -286,14 +291,19 @@ export class WeatherFx {
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = "source-over";
     if (!field || !this.streamlines.length || dt === 0) return;
+    const detail = this.detail();
+    if (detail === 0) return;
 
     const zoom = map.getZoom();
     const degPerPx = 360 / (512 * Math.pow(2, zoom));
     ctx.strokeStyle = this.windOnField ? "rgba(255,255,255,0.85)" : PALETTE[this.theme].wind;
-    ctx.lineWidth = this.windOnField ? 1.4 : 1.25;
+    ctx.lineWidth = (this.windOnField ? 1.4 : 1.25) * (0.6 + 0.4 * detail);
+    ctx.globalAlpha = detail;
     ctx.lineCap = "round";
     ctx.beginPath();
-    for (const line of this.streamlines) {
+    const visible = Math.ceil(this.streamlines.length * detail);
+    for (let i = 0; i < visible; i++) {
+      const line = this.streamlines[i];
       line.age += dt;
       const u = sampleGrid(field.grid, field.u, line.lon, line.lat);
       const v = sampleGrid(field.grid, field.v, line.lon, line.lat);
@@ -319,6 +329,7 @@ export class WeatherFx {
       ctx.lineTo(after.x, after.y);
     }
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   private drawOverlay(dt: number, seconds: number) {
@@ -328,8 +339,10 @@ export class WeatherFx {
     ctx.clearRect(0, 0, width, height);
     const colors = PALETTE[this.theme];
     const zoom = map.getZoom();
-    const zoomScale = Math.min(1.7, Math.max(0.6, (zoom - 3) / 3.5));
+    const zoomScale = Math.min(1.7, Math.max(0.3, (zoom - 3) / 3.5));
     const cellPx = this.cellPixels();
+    const detail = this.detail();
+    if (detail === 0) return;
 
     // Clouds: tinted sprites, gently drifting and breathing.
     for (const puff of this.clouds) {
@@ -339,13 +352,15 @@ export class WeatherFx {
       if (p.x < -r || p.y < -r || p.x > width + r || p.y > height + r) continue;
       const [cr, cg, cb] = mix(colors.cloud, colors.storm, puff.wet);
       // Kept translucent so routes and checkpoints always show through.
-      ctx.globalAlpha = (0.3 + puff.wet * 0.2) * (0.9 + 0.1 * Math.sin(seconds * 0.6 + puff.phase * 6));
+      ctx.globalAlpha = detail * (0.3 + puff.wet * 0.2) * (0.9 + 0.1 * Math.sin(seconds * 0.6 + puff.phase * 6));
       ctx.drawImage(tinted(this.sprites[puff.sprite], cr, cg, cb), p.x - r, p.y - r * 0.62, r * 2, r * 1.24);
     }
     ctx.globalAlpha = 1;
 
     ctx.lineCap = "round";
-    for (const drop of this.drops) {
+    const visibleDrops = Math.ceil(this.drops.length * detail * detail);
+    for (let i = 0; i < visibleDrops; i++) {
+      const drop = this.drops[i];
       drop.age += dt;
       if (drop.age > drop.life) drop.age -= drop.life;
       const base = map.project([drop.lon, drop.lat]);
@@ -357,15 +372,15 @@ export class WeatherFx {
         const y = base.y + fall;
         const len = drop.size * zoomScale;
         ctx.strokeStyle = colors.rain;
-        ctx.globalAlpha = 0.3 + fade * 0.7;
-        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = detail * (0.3 + fade * 0.7);
+        ctx.lineWidth = 0.8 + 0.6 * detail;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x - drop.slant * len, y - len);
         ctx.stroke();
       } else {
         const sway = Math.sin(drop.age * 2.4 + drop.lon * 50) * 5 * zoomScale;
-        ctx.globalAlpha = 0.45 + fade * 0.55;
+        ctx.globalAlpha = detail * (0.45 + fade * 0.55);
         ctx.fillStyle = colors.snow;
         ctx.strokeStyle = colors.snowEdge;
         ctx.lineWidth = 1;
@@ -384,7 +399,17 @@ export class WeatherFx {
     const center = this.map.getCenter();
     const a = this.map.project([center.lng, center.lat]);
     const b = this.map.project([center.lng + size, center.lat]);
-    return Math.max(10, Math.abs(b.x - a.x));
+    return Math.abs(b.x - a.x);
+  }
+
+  /**
+   * 0..1: how much animation the current zoom can carry. Zoomed far out a grid
+   * cell is only a few pixels wide, so pixel-sized rain, snow and wind would
+   * swamp the map: they thin out and fade, and disappear at continent scale.
+   */
+  private detail(): number {
+    const cellPx = this.cellPixels();
+    return Math.min(1, Math.max(0, (cellPx - 8) / 10));
   }
 }
 

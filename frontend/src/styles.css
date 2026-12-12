@@ -62,9 +62,8 @@ input { font: inherit; color: inherit; }
 .brand { display: flex; align-items: center; gap: 9px; padding: 18px 22px; }
 .brand strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .brand > span:last-child { color: var(--ink-3); font-size: 13px; }
-.brand-mark { display: inline-flex; gap: 3px; }
-.brand-mark i { width: 7px; height: 7px; border-radius: 50%; background: #2bb3a3; }
-.brand-mark i:first-child { background: #e8505b; }
+.brand-mark { display: block; width: 24px; height: 24px; flex: none; }
+:root[data-theme="dark"] .brand-mark { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); border-radius: 6px; }
 
 .panel { padding: 6px 22px 22px; overflow-y: auto; }
 .panel h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 16px; }
