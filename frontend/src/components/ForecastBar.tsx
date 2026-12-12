@@ -49,7 +49,7 @@ export function ForecastBar({ heatmap, loading, hour, metric, onHour, onMetric }
       </button>
       <div className="forecast-clock">
         <strong>{when ? clock.format(when) : "Forecast"}</strong>
-        <span>{loading ? "Loading weather…" : heatmap ? `+${hour} h` : "Plan a trip"}</span>
+        <span>{loading ? "Loading weather…" : heatmap ? `+${hour} h` : "Find a route"}</span>
       </div>
       <div className="timeline">
         <div className="bars" aria-hidden>

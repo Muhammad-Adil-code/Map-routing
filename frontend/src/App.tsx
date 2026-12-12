@@ -55,7 +55,7 @@ export default function App() {
           />
         ) : (
           <div className="panel">
-            <h1>Plan a trip</h1>
+            <h1>Find the best route</h1>
             <TripForm initial={trip} busy={status === "planning"} onSubmit={submit} />
             {error && (
               <p className="error" role="alert">
