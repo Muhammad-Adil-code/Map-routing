@@ -93,7 +93,7 @@ def straight_route(miles: float, mph: float = 60) -> RouteGeometry:
     return RouteGeometry(coords, seconds, distance_mi=miles, duration_s=miles / mph * 3600, road_names=["I-35"])
 
 
-@pytest.mark.parametrize("interval", [10, 25, 50])
+@pytest.mark.parametrize("interval", [5, 10, 25, 37, 50, 100])
 def test_checkpoints_every_interval_including_ends(interval):
     checkpoints = place_checkpoints(straight_route(120), interval)
     miles = [c.mile for c in checkpoints]

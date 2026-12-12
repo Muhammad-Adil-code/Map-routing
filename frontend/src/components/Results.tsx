@@ -69,7 +69,10 @@ function Recommendation({ plan }: { plan: Plan }) {
     <div className={`recommend ${unsafe ? "unsafe" : ""}`} title={plan.recommendation}>
       <span className="recommend-icon">{unsafe ? "!" : <CheckIcon size={13} />}</span>
       <div>
-        <strong>{unsafe ? "No fully safe route" : best.id === fastest.id ? "Fastest is also safest" : `Route ${best.id} is safest`}</strong>
+        <span className="recommend-label">Recommended</span>
+        <strong>
+          Route {best.id} · {unsafe ? "least unsafe option" : best.id === fastest.id ? "fastest and safest" : "safest"}
+        </strong>
         <div className="chips">
           {saved > 0 && <span className="chip good">−{miles(saved)} mi severe</span>}
           {saved <= 0 && highSaved > 0 && <span className="chip good">−{miles(highSaved)} mi high</span>}
@@ -95,7 +98,7 @@ function RouteCard({ route, selected, onSelect }: { route: Route; selected: bool
         <div className="route-main">
           <div className="route-title">
             <strong>{route.summary.replace(/^via /, "")}</strong>
-            {route.recommended && <span className="badge best">Best</span>}
+            {route.recommended && <span className="badge best">Recommended</span>}
             {!route.recommended && flagged && (
               <span className="badge" style={{ color: RISK_COLOR[flagged] }}>
                 {RISK_LABEL[flagged]}
@@ -114,6 +117,14 @@ function RouteCard({ route, selected, onSelect }: { route: Route; selected: bool
               style={{ flexGrow: route.risk.miles[key] / total, background: RISK_COLOR[key] }}
               title={`${RISK_LABEL[key]}: ${miles(route.risk.miles[key])} mi`}
             />
+          ))}
+        </div>
+        <div className="risk-legend">
+          {RISK_ORDER.filter((key) => route.risk.miles[key] > 0).map((key) => (
+            <span key={key}>
+              <i style={{ background: RISK_COLOR[key] }} />
+              {miles(route.risk.miles[key])} mi {RISK_LABEL[key].toLowerCase()}
+            </span>
           ))}
         </div>
       </button>

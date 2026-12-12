@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from rest_framework import serializers
 
-from .services.analysis import ALLOWED_INTERVALS_MI
+from .services.analysis import MAX_INTERVAL_MI, MIN_INTERVAL_MI
 from .services.planner import TripRequest
 
 MAX_DEPARTURE_AHEAD = timedelta(days=7)  # keeps ETA + 48 h inside the 16-day forecast
@@ -20,7 +20,7 @@ class TripSerializer(serializers.Serializer):
     destination = PointSerializer()
     departure = serializers.DateTimeField()
     load_lb = serializers.FloatField(min_value=0, max_value=MAX_LOAD_LB)
-    interval_mi = serializers.ChoiceField(choices=ALLOWED_INTERVALS_MI, default=25)
+    interval_mi = serializers.IntegerField(min_value=MIN_INTERVAL_MI, max_value=MAX_INTERVAL_MI, default=25)
 
     def validate_departure(self, value: datetime) -> datetime:
         now = datetime.now(timezone.utc)

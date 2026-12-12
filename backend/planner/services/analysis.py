@@ -9,7 +9,8 @@ from . import geo
 from .ors import RouteGeometry
 from .risk import RiskAssessment, RiskLevel, Weather, assess
 
-ALLOWED_INTERVALS_MI = (10, 25, 50)
+PRESET_INTERVALS_MI = (10, 25, 50)  # the brief's options, shown as quick picks
+MIN_INTERVAL_MI, MAX_INTERVAL_MI = 5, 100  # custom spacing allowed in between
 
 
 @dataclass

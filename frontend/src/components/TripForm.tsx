@@ -4,7 +4,9 @@ import { isoToLocal, localToIso, nextHourLocal } from "../lib/format";
 import { SwapIcon } from "./icons";
 import { PlaceInput } from "./PlaceInput";
 
-const INTERVALS = [10, 25, 50] as const;
+const INTERVALS = [10, 25, 50];
+const CUSTOM_MIN = 5;
+const CUSTOM_MAX = 100;
 const WEIGHT_CLASSES = [
   { max: 30_000, label: "Standard" },
   { max: 40_000, label: "Heavy · 45+ mph is No Travel" },
@@ -23,10 +25,13 @@ export function TripForm({ initial, busy, onSubmit }: Props) {
   const [departure, setDeparture] = useState(() => (initial ? isoToLocal(initial.departure) : nextHourLocal()));
   const [load, setLoad] = useState(initial?.load_lb ?? 36_000);
   const [swaps, setSwaps] = useState(0); // remounts the place fields so they show swapped text
-  const [spacing, setSpacing] = useState<TripInput["interval_mi"]>(initial?.interval_mi ?? 25);
+  const [spacing, setSpacing] = useState(initial?.interval_mi ?? 25);
+  const isCustom = !INTERVALS.includes(spacing);
+  const [custom, setCustom] = useState(isCustom ? String(spacing) : "");
+  const customValid = Number(custom) >= CUSTOM_MIN && Number(custom) <= CUSTOM_MAX;
 
   const weightClass = WEIGHT_CLASSES.findIndex((c) => load <= c.max);
-  const ready = origin && destination && load >= 0 && departure;
+  const ready = origin && destination && load >= 0 && departure && (!isCustom || customValid);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -95,6 +100,22 @@ export function TripForm({ initial, busy, onSubmit }: Props) {
                 {value}
               </button>
             ))}
+            <input
+              className={`seg-custom ${isCustom ? "on" : ""} ${isCustom && !customValid ? "bad" : ""}`}
+              type="number"
+              inputMode="numeric"
+              min={CUSTOM_MIN}
+              max={CUSTOM_MAX}
+              placeholder="mi"
+              aria-label={`Custom spacing, ${CUSTOM_MIN} to ${CUSTOM_MAX} miles`}
+              title={`Custom: every ${CUSTOM_MIN}–${CUSTOM_MAX} mi`}
+              value={custom}
+              onFocus={() => custom && setSpacing(Number(custom))}
+              onChange={(e) => {
+                setCustom(e.target.value);
+                if (e.target.value) setSpacing(Number(e.target.value));
+              }}
+            />
           </div>
         </div>
       </div>

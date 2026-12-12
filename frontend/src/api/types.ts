@@ -13,7 +13,7 @@ export interface TripInput {
   destination: Place;
   departure: string; // ISO with offset
   load_lb: number;
-  interval_mi: 10 | 25 | 50;
+  interval_mi: number; // 10 / 25 / 50 presets, or custom 5–100
 }
 
 export interface CheckpointWeather {

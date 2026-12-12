@@ -77,10 +77,10 @@ Layers: weather risk (with load rules applied), wind, rain, snow, cloud cover an
 | --- | --- | --- | --- |
 | GET | `/api/health/` | | `{status}` |
 | GET | `/api/geocode/?q=` | text | up to 6 places (US, Canada, Mexico) |
-| POST | `/api/plan/` | `{origin:{lat,lon}, destination:{lat,lon}, departure, load_lb, interval_mi}` | ranked routes with geometry, timeline, checkpoints and risk totals |
+| POST | `/api/plan/` | `{origin:{lat,lon}, destination:{lat,lon}, departure, load_lb, interval_mi}` (10/25/50 or custom 5–100) | ranked routes with geometry, timeline, checkpoints and risk totals |
 | POST | `/api/heatmap/` | same as `/plan/` | `{start, hours, cells:[{lon, lat, risk[], wind[], wind_dir[], rain[], snow[], temp[], cloud[]}]}` |
 
-Validation: departure must be between now and 7 days ahead (keeps ETA + 48 h inside the forecast range), load must be 0–80,000 lb, and the interval must be 10, 25 or 50.
+Validation: departure must be between now and 7 days ahead (keeps ETA + 48 h inside the forecast range), load must be 0–80,000 lb, and the checkpoint interval can be one of the 10, 25 or 50 mile presets or any custom value from 5 to 100 miles.
 
 ## Architecture and scaling
 

@@ -72,6 +72,7 @@ export class WeatherFx {
   private trailCtx: CanvasRenderingContext2D;
   private ctx: CanvasRenderingContext2D;
   private field: Field | null = null;
+  private source: Heatmap | null = null; // the trip the current lines belong to
   private streamlines: Streamline[] = [];
   private drops: Drop[] = [];
   private clouds: CloudPuff[] = [];
@@ -109,7 +110,13 @@ export class WeatherFx {
 
   /** Rebuild particles for one forecast hour. */
   setHour(heatmap: Heatmap | null, hour: number) {
-    this.streamlines = [];
+    // A new trip starts fresh; a new hour of the same trip keeps the lines flowing.
+    const sameTrip = heatmap !== null && heatmap === this.source;
+    this.source = heatmap;
+    if (!sameTrip) {
+      this.streamlines = [];
+      this.clearTrails();
+    }
     this.drops = [];
     this.clouds = [];
     this.field = null;
@@ -129,8 +136,11 @@ export class WeatherFx {
 
     // Streamlines: density follows wind speed, so calm areas stay quiet.
     this.windyCells = heatmap.cells.filter((c) => c.wind[hour] >= 8);
+    // Existing lines carry on and simply follow the new wind; lines that end up
+    // in calm air respawn on their own. Only the count is adjusted.
     const count = Math.min(MAX_STREAMLINES, this.windyCells.length * 2);
-    for (let i = 0; i < count; i++) {
+    if (this.streamlines.length > count) this.streamlines.length = count;
+    while (this.streamlines.length < count) {
       const line = { lon: 0, lat: 0, age: 0, life: 0 };
       this.respawn(line);
       line.age = Math.random() * line.life;
@@ -162,8 +172,9 @@ export class WeatherFx {
         cover: c.cover,
         wet: c.wet,
         sprite: this.clouds.length % this.sprites.length,
-        phase: Math.random(),
-        scale: 2.2 + Math.random() * 0.6,
+        // Seeded by position so a cloud keeps its look from hour to hour.
+        phase: hash(c.cell.lon, c.cell.lat),
+        scale: 2.2 + hash(c.cell.lat, c.cell.lon) * 0.6,
       });
     }
 
@@ -186,7 +197,6 @@ export class WeatherFx {
         this.drops.push(drop);
       }
     }
-    this.clearTrails();
   }
 
   start() {
@@ -465,4 +475,10 @@ function makeCloudSprite(seed: number): HTMLCanvasElement {
   ctx.ellipse(w / 2, h * 0.66, w * 0.34, h * 0.14, 0, 0, Math.PI * 2);
   ctx.fill();
   return canvas;
+}
+
+/** Stable pseudo-random number in [0, 1) for a position. */
+function hash(a: number, b: number): number {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
 }
