@@ -53,7 +53,7 @@ interface Field {
 }
 
 const MAX_STREAMLINES = 700;
-const MAX_DROPS = 1600;
+const MAX_DROPS = 800;
 const MAX_CLOUDS = 4;
 const TURBULENCE = 0.6; // swirl strength relative to the wind speed
 const TRAIL_FADE = 0.965; // fraction of the trail kept per frame (~60 fps); higher = longer lines
@@ -146,8 +146,8 @@ export class WeatherFx {
       const wet = Math.max(Math.min(1, rain / 0.3), Math.min(1, snow / 1.5));
       const cover = Math.max((cell.cloud?.[hour] ?? 0) / 100, rain >= 0.02 || snow >= 0.1 ? 0.75 : 0);
       if (cover >= 0.7 || wet > 0.1) candidates.push({ cell, cover, wet, score: cover + wet * 2 });
-      if (rain >= 0.02) dropDemand.push({ cell, kind: "rain", weight: 6 + Math.min(1, rain / 0.4) * 22 });
-      if (snow >= 0.1) dropDemand.push({ cell, kind: "snow", weight: 6 + Math.min(1, snow / 1.5) * 16 });
+      if (rain >= 0.02) dropDemand.push({ cell, kind: "rain", weight: 3 + Math.min(1, rain / 0.4) * 11 });
+      if (snow >= 0.1) dropDemand.push({ cell, kind: "snow", weight: 3 + Math.min(1, snow / 1.5) * 8 });
     }
     // Only a few clouds, at the wettest / most overcast spots and well apart,
     // so they mark the weather without covering the map.
