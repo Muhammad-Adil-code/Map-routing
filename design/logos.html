@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spotter · logo directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #12191d; --ink-3: #8f989e; --line: #e6eaec; --accent: #0b3d4c; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Schibsted Grotesk", system-ui, sans-serif; color: var(--ink); background: #f5f7f8; padding: 36px 40px; }
+  h1 { font-size: 22px; letter-spacing: -0.02em; }
+  .sub { color: var(--ink-3); font-size: 13px; margin: 4px 0 26px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .tag { font: 500 11px "JetBrains Mono", monospace; color: var(--ink-3); letter-spacing: 0.04em; }
+  .tag b { color: var(--ink); font-weight: 500; }
+  .hero svg { width: 132px; height: 132px; display: block; }
+  .sizes { display: flex; align-items: end; gap: 14px; }
+  .sizes svg:nth-child(1) { width: 48px; height: 48px; }
+  .sizes svg:nth-child(2) { width: 32px; height: 32px; }
+  .sizes svg:nth-child(3) { width: 16px; height: 16px; }
+  .tab { display: inline-flex; align-items: center; gap: 7px; background: #dfe3e6; border-radius: 8px 8px 0 0; padding: 7px 12px; font: 12px system-ui; width: fit-content; }
+  .tab svg { width: 16px; height: 16px; }
+  .lockup { display: flex; align-items: center; gap: 9px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .lockup svg { width: 24px; height: 24px; }
+  .lockup strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .lockup span { color: var(--ink-3); font-size: 13px; }
+  .lockup.dark { background: #10171b; border-color: #10171b; }
+  .lockup.dark strong { color: #eef2f3; }
+  .lockup.dark span { color: #6b777e; }
+  .idea { font-size: 13px; line-height: 1.45; color: #4b565c; }
+</style>
+</head>
+<body>
+<h1>Spotter: logo directions</h1>
+<p class="sub">Each mark is shown large, at app-icon sizes, in a browser tab at 16 px, and next to the name in the sidebar (light and dark).</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- 1 · Route S: the S of Spotter drawn as a road, ending at a destination pin-dot -->
+    <symbol id="m1" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#0b3d4c"/>
+      <path d="M45 15H27.5a8.5 8.5 0 0 0 0 17h9a8.5 8.5 0 0 1 0 17H21" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="19" cy="49" r="6.5" fill="#e8505b" stroke="#0b3d4c" stroke-width="2.5"/>
+    </symbol>
+    <!-- 2 · Risk S: the same road S split into risk segments with checkpoints, like a route on the map -->
+    <symbol id="m2" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#0b3d4c"/>
+      <path d="M45 15H27.5a8.5 8.5 0 0 0-8.5 8.5" fill="none" stroke="#4cc38a" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M19 23.5a8.5 8.5 0 0 0 8.5 8.5h9a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="#f2b630" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M45 40.5a8.5 8.5 0 0 1-8.5 8.5H21" fill="none" stroke="#f26b3a" stroke-width="7.5" stroke-linecap="round"/>
+      <circle cx="19" cy="23.5" r="2.6" fill="#fff"/>
+      <circle cx="45" cy="40.5" r="2.6" fill="#fff"/>
+      <circle cx="19" cy="49" r="6.5" fill="#fff" stroke="#0b3d4c" stroke-width="2.5"/>
+    </symbol>
+    <!-- 3 · Pin in motion: a location pin moving forward through wind -->
+    <symbol id="m3" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="15" fill="#0b3d4c"/>
+      <path d="M11 24h13M7 31.5h15M13 39h10" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M40 53S27 40.5 27 30.5a13 13 0 0 1 26 0C53 40.5 40 53 40 53z" fill="#e8505b"/>
+      <circle cx="40" cy="30.5" r="5" fill="#0b3d4c"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid">
+  <script>
+    const marks = [
+      ["1", "Route S", "The S of Spotter drawn as a road, ending at a red destination dot. Reads as both the letter and a route. Calm and confident."],
+      ["2", "Risk S", "The same road S, split into low → moderate → high segments with checkpoint dots, exactly how routes look on the map."],
+      ["3", "Pin in motion", "A location pin moving forward through wind lines. The most literal: place + weather + movement."],
+    ];
+    for (const [id, name, idea] of marks) {
+      const use = `<svg><use href="#m${id}"/></svg>`;
+      document.write(`
+        <div class="card">
+          <div class="tag"><b>${id}</b> · ${name.toUpperCase()}</div>
+          <div class="hero">${use}</div>
+          <div class="sizes">${use}${use}${use}</div>
+          <div class="tab">${use} Spotter · Weather-aware…</div>
+          <div class="lockup">${use}<strong>Spotter</strong><span>Weather routing</span></div>
+          <div class="lockup dark">${use}<strong>Spotter</strong><span>Weather routing</span></div>
+          <p class="idea">${idea}</p>
+        </div>`);
+    }
+  </script>
+</div>
+</body>
+</html>
