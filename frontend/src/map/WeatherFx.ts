@@ -52,7 +52,7 @@ interface Field {
   v: Float32Array; // northward wind, mph
 }
 
-const MAX_STREAMLINES = 1400;
+const MAX_STREAMLINES = 700;
 const MAX_DROPS = 1600;
 const MAX_CLOUDS = 4;
 const TURBULENCE = 0.6; // swirl strength relative to the wind speed
@@ -60,9 +60,9 @@ const TRAIL_FADE = 0.965; // fraction of the trail kept per frame (~60 fps); hig
 const DEG = Math.PI / 180;
 
 const PALETTE: Record<Theme, { wind: string; rain: string; snow: string; snowEdge: string; cloud: [number, number, number]; storm: [number, number, number] }> = {
-  day: { wind: "rgba(22, 34, 44, 0.42)", rain: "rgba(38, 92, 168, 0.8)", snow: "#ffffff", snowEdge: "rgba(30,41,48,0.4)", cloud: [250, 251, 253], storm: [120, 132, 145] },
-  night: { wind: "rgba(235, 242, 245, 0.6)", rain: "rgba(150, 196, 255, 0.85)", snow: "#ffffff", snowEdge: "rgba(0,0,0,0)", cloud: [205, 214, 222], storm: [112, 124, 136] },
-  satellite: { wind: "rgba(255, 255, 255, 0.65)", rain: "rgba(170, 210, 255, 0.9)", snow: "#ffffff", snowEdge: "rgba(0,0,0,0.25)", cloud: [245, 247, 250], storm: [128, 138, 150] },
+  day: { wind: "rgba(22, 34, 44, 0.42)", rain: "rgba(38, 92, 168, 0.8)", snow: "#ffffff", snowEdge: "rgba(30,41,48,0.7)", cloud: [250, 251, 253], storm: [120, 132, 145] },
+  night: { wind: "rgba(235, 242, 245, 0.6)", rain: "rgba(150, 196, 255, 0.85)", snow: "#ffffff", snowEdge: "rgba(0,0,0,0.35)", cloud: [205, 214, 222], storm: [112, 124, 136] },
+  satellite: { wind: "rgba(255, 255, 255, 0.65)", rain: "rgba(170, 210, 255, 0.9)", snow: "#ffffff", snowEdge: "rgba(0,0,0,0.5)", cloud: [245, 247, 250], storm: [128, 138, 150] },
 };
 
 export class WeatherFx {
@@ -129,7 +129,7 @@ export class WeatherFx {
 
     // Streamlines: density follows wind speed, so calm areas stay quiet.
     this.windyCells = heatmap.cells.filter((c) => c.wind[hour] >= 8);
-    const count = Math.min(MAX_STREAMLINES, this.windyCells.length * 4);
+    const count = Math.min(MAX_STREAMLINES, this.windyCells.length * 2);
     for (let i = 0; i < count; i++) {
       const line = { lon: 0, lat: 0, age: 0, life: 0 };
       this.respawn(line);
@@ -147,7 +147,7 @@ export class WeatherFx {
       const cover = Math.max((cell.cloud?.[hour] ?? 0) / 100, rain >= 0.02 || snow >= 0.1 ? 0.75 : 0);
       if (cover >= 0.7 || wet > 0.1) candidates.push({ cell, cover, wet, score: cover + wet * 2 });
       if (rain >= 0.02) dropDemand.push({ cell, kind: "rain", weight: 6 + Math.min(1, rain / 0.4) * 22 });
-      if (snow >= 0.1) dropDemand.push({ cell, kind: "snow", weight: 5 + Math.min(1, snow / 1.5) * 18 });
+      if (snow >= 0.1) dropDemand.push({ cell, kind: "snow", weight: 6 + Math.min(1, snow / 1.5) * 16 });
     }
     // Only a few clouds, at the wettest / most overcast spots and well apart,
     // so they mark the weather without covering the map.
@@ -180,7 +180,7 @@ export class WeatherFx {
           life: kind === "rain" ? 0.35 + Math.random() * 0.3 : 2.5 + Math.random() * 2,
           speed: kind === "rain" ? 160 + Math.random() * 90 : 12 + Math.random() * 12,
           slant,
-          size: kind === "rain" ? 11 + Math.random() * 8 : 1.4 + Math.random() * 1.6,
+          size: kind === "rain" ? 11 + Math.random() * 8 : 2.4 + Math.random() * 1.8,
         };
         drop.age = Math.random() * drop.life;
         this.drops.push(drop);
@@ -355,10 +355,10 @@ export class WeatherFx {
         ctx.stroke();
       } else {
         const sway = Math.sin(drop.age * 2.4 + drop.lon * 50) * 5 * zoomScale;
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = 0.45 + fade * 0.55;
         ctx.fillStyle = colors.snow;
         ctx.strokeStyle = colors.snowEdge;
-        ctx.lineWidth = 0.8;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(base.x + sway + drop.slant * fall, base.y + fall, drop.size * zoomScale, 0, Math.PI * 2);
         ctx.fill();
