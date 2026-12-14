@@ -120,6 +120,8 @@ Tests: `cd backend && uv run pytest` (risk bands, load rules, checkpoint spacing
 - **API on Railway:** set the service root to `backend/`. The `Dockerfile` and `railway.json` (health check `/api/health/`) are included. Set `ORS_API_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (your Vercel URL) and, optionally, `REDIS_URL`.
 - **Frontend on Vercel:** set the root to `frontend/` (the Vite preset is detected automatically) and set `VITE_API_URL` to the Railway URL.
 
+- **Everything on Vercel (no card needed):** import the repo at the repository root (not `frontend/`). `vercel.json` builds the Vite app and serves Django as a serverless function through `api/index.py` (60 s limit, enough for coast-to-coast plans). Set `ORS_API_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false` and `DJANGO_ALLOWED_HOSTS=.vercel.app`, and leave `VITE_API_URL` empty so the app calls its own `/api`. The cache is per function instance unless `REDIS_URL` is set.
+
 ## Project layout
 
 ```
