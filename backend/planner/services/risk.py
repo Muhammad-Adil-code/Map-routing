@@ -116,9 +116,7 @@ def _band(value: float, bounds: tuple[float, float, float, float], top_exclusive
 def classify_wind(wind_mph: float, load_lb: float) -> tuple[RiskLevel, str | None]:
     level = _band(wind_mph, WIND_BOUNDS_MPH, top_exclusive=False)
     if level == RiskLevel.SEVERE and load_lb > HEAVY_LOAD_NO_TRAVEL_LB:
-        return RiskLevel.NO_TRAVEL, (
-            f"Wind {wind_mph:.0f} mph with a load over {HEAVY_LOAD_NO_TRAVEL_LB:,} lb"
-        )
+        return RiskLevel.NO_TRAVEL, (f"Wind {wind_mph:.0f} mph with a load over {HEAVY_LOAD_NO_TRAVEL_LB:,} lb")
     if level == RiskLevel.HIGH and load_lb > HEAVY_LOAD_SEVERE_LB:
         return RiskLevel.SEVERE, f"Wind {wind_mph:.0f} mph with a load over {HEAVY_LOAD_SEVERE_LB:,} lb"
     return level, None

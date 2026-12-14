@@ -15,6 +15,7 @@ export function useTripPlanner() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [heatmap, setHeatmap] = useState<Heatmap | null>(null);
   const [heatmapLoading, setHeatmapLoading] = useState(false);
+  const [heatmapError, setHeatmapError] = useState<string | null>(null);
   const [trip, setTrip] = useState<TripInput | null>(null);
   const controller = useRef<AbortController | null>(null);
 
@@ -27,6 +28,7 @@ export function useTripPlanner() {
     setStatus("planning");
     setError(null);
     setHeatmap(null);
+    setHeatmapError(null);
     try {
       const result = await api.plan(input, abort.signal);
       setPlan(result);
@@ -43,11 +45,11 @@ export function useTripPlanner() {
     try {
       setHeatmap(await api.heatmap(input, abort.signal));
     } catch (err) {
-      if ((err as Error).name !== "AbortError") console.warn("Heatmap failed", err);
+      if ((err as Error).name !== "AbortError") setHeatmapError((err as Error).message);
     } finally {
       if (controller.current === abort) setHeatmapLoading(false);
     }
   }, []);
 
-  return { status, error, plan, heatmap, heatmapLoading, trip, run };
+  return { status, error, plan, heatmap, heatmapLoading, heatmapError, trip, run };
 }

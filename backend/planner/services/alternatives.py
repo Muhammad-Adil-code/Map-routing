@@ -11,6 +11,7 @@ dropped, so the user always sees genuinely different corridors.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import logging
 import time
@@ -78,7 +79,7 @@ def trim_spurs(route: RouteGeometry) -> RouteGeometry:
 
     new_coords = [coords[i] for i in keep]
     new_seconds = [0.0]
-    for a, b in zip(keep, keep[1:]):
+    for a, b in itertools.pairwise(keep):
         new_seconds.append(new_seconds[-1] + (seconds[b] - seconds[a] if b == a + 1 else 0.0))
     removed_mi = miles[-1] - geo.cumulative_miles(new_coords)[-1]
     logger.info("Trimmed %.1f mi of out-and-back spur from a detour route.", removed_mi)

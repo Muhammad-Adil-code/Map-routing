@@ -113,7 +113,9 @@ npm install
 npm run dev                   # http://localhost:5173
 ```
 
-Tests: `cd backend && uv run pytest` (risk bands, load rules, checkpoint spacing, ETAs, mile attribution, ranking, route overlap).
+Tests: `cd backend && uv run pytest` (63 tests: risk bands, load rules, checkpoint spacing, ETAs, mile attribution, ranking, route overlap, and API validation and error responses with the upstream services stubbed).
+
+Quality checks: `cd backend && uvx ruff check . && uvx ruff format --check .`, and `cd frontend && npm run lint && npm run build` (oxlint and a strict TypeScript build).
 
 ## Deploy
 

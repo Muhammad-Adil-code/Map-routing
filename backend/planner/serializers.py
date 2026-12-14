@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from rest_framework import serializers
 
@@ -23,7 +23,7 @@ class TripSerializer(serializers.Serializer):
     interval_mi = serializers.IntegerField(min_value=MIN_INTERVAL_MI, max_value=MAX_INTERVAL_MI, default=25)
 
     def validate_departure(self, value: datetime) -> datetime:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if value < now - timedelta(hours=1):
             raise serializers.ValidationError("Departure must be now or in the future.")
         if value > now + MAX_DEPARTURE_AHEAD:

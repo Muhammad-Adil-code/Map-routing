@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from . import geo, weather
 from .alternatives import find_routes
@@ -67,8 +67,8 @@ def _simplify(coords: list[list[float]], seconds: list[float], tolerance: float 
             keep[worst_index] = True
             stack.extend(((first, worst_index), (worst_index, last)))
     return (
-        [[round(c[0], 5), round(c[1], 5)] for c, k in zip(coords, keep) if k],
-        [round(s) for s, k in zip(seconds, keep) if k],
+        [[round(c[0], 5), round(c[1], 5)] for c, k in zip(coords, keep, strict=False) if k],
+        [round(s) for s, k in zip(seconds, keep, strict=False) if k],
     )
 
 
@@ -86,7 +86,7 @@ def _weather_dict(value: Weather) -> dict:
 
 
 def _iso(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def plan(trip: TripRequest) -> dict:
@@ -101,7 +101,7 @@ def plan(trip: TripRequest) -> dict:
 
     analysed = []
     offset = 0
-    for route_id, route, checkpoints in zip(ROUTE_IDS, routes, per_route):
+    for route_id, route, checkpoints in zip(ROUTE_IDS, routes, per_route, strict=False):
         series = flat_series[offset : offset + len(checkpoints)]
         offset += len(checkpoints)
         assess_checkpoints(checkpoints, lambda i, when, s=series: s[i].at(when), departure_epoch, trip.load_lb)
@@ -195,7 +195,7 @@ def heatmap(trip: TripRequest) -> dict:
 
     hours = range(HEATMAP_HOURS + 1)
     cells = []
-    for (lon, lat), forecast in zip(points, series):
+    for (lon, lat), forecast in zip(points, series, strict=False):
         samples = [forecast.at(start + hour * weather.HOUR) for hour in hours]
         cells.append(
             {
@@ -212,7 +212,7 @@ def heatmap(trip: TripRequest) -> dict:
         )
 
     return {
-        "start": _iso(datetime.fromtimestamp(start, tz=timezone.utc)),
+        "start": _iso(datetime.fromtimestamp(start, tz=UTC)),
         "hours": HEATMAP_HOURS,
         "cells": cells,
     }

@@ -11,7 +11,7 @@ import logging
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 from django.conf import settings
@@ -96,7 +96,7 @@ def _clean(values: list, default: float = 0.0) -> list[float]:
 
 def _fetch_batch(points: list[tuple[float, float]], start: int, end: int) -> list[HourlySeries]:
     def stamp(epoch: int) -> str:
-        return datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M")
+        return datetime.fromtimestamp(epoch, tz=UTC).strftime("%Y-%m-%dT%H:%M")
 
     params = {
         "latitude": ",".join(f"{lat:.2f}" for _, lat in points),
@@ -135,7 +135,7 @@ def _fetch_batch(points: list[tuple[float, float]], start: int, end: int) -> lis
                 wind=_clean(hourly["wind_speed_10m"]),
                 gust=_clean(hourly["wind_gusts_10m"]),
                 direction=_clean(hourly["wind_direction_10m"]),
-                rain=[r + s for r, s in zip(rain, showers)],
+                rain=[r + s for r, s in zip(rain, showers, strict=False)],
                 snow=_clean(hourly["snowfall"]),
                 temperature=_clean(hourly["temperature_2m"]),
                 code=[int(value or 0) for value in hourly["weather_code"]],
@@ -162,8 +162,8 @@ def forecasts(points: list[tuple[float, float]], start: int, end: int) -> list[H
     if batches:
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = pool.map(lambda batch: _fetch_batch(batch, start, end), batches)
-            for batch, batch_series in zip(batches, results):
-                for point, series in zip(batch, batch_series):
+            for batch, batch_series in zip(batches, results, strict=False):
+                for point, series in zip(batch, batch_series, strict=False):
                     found[point] = series
                     cache.set(_key(point, start, end), series, CACHE_SECONDS)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from bisect import bisect_left
 from collections.abc import Sequence
@@ -23,7 +24,7 @@ def haversine_mi(a: Coord, b: Coord) -> float:
 def cumulative_miles(coords: Sequence[Coord]) -> list[float]:
     """Distance from the first coordinate to each coordinate, in miles."""
     totals = [0.0]
-    for previous, current in zip(coords, coords[1:]):
+    for previous, current in itertools.pairwise(coords):
         totals.append(totals[-1] + haversine_mi(previous, current))
     return totals
 
@@ -68,9 +69,7 @@ def destination(origin: Coord, bearing: float, distance_mi: float) -> tuple[floa
     lon1, lat1 = math.radians(origin[0]), math.radians(origin[1])
     angular = distance_mi / EARTH_RADIUS_MI
     theta = math.radians(bearing)
-    lat2 = math.asin(
-        math.sin(lat1) * math.cos(angular) + math.cos(lat1) * math.sin(angular) * math.cos(theta)
-    )
+    lat2 = math.asin(math.sin(lat1) * math.cos(angular) + math.cos(lat1) * math.sin(angular) * math.cos(theta))
     lon2 = lon1 + math.atan2(
         math.sin(theta) * math.sin(angular) * math.cos(lat1),
         math.cos(angular) - math.sin(lat1) * math.sin(lat2),

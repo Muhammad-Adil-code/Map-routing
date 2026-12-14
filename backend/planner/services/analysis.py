@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -93,7 +94,7 @@ def summarize(checkpoints: list[Checkpoint]) -> RouteRisk:
     result = RouteRisk(miles_by_level={level: 0.0 for level in RiskLevel})
     total = 0.0
     weighted = 0.0
-    for start, end in zip(checkpoints, checkpoints[1:]):
+    for start, end in itertools.pairwise(checkpoints):
         assert start.risk and end.risk
         length = end.mile - start.mile
         level = max(start.risk.level, end.risk.level)

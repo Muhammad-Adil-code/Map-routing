@@ -7,7 +7,6 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY . .
-RUN uv run --no-dev python manage.py collectstatic --noinput
 
 ENV PORT=8000 WEB_CONCURRENCY=2
 EXPOSE 8000

@@ -20,6 +20,7 @@ const clock = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-di
 
 interface Props {
   heatmap: Heatmap | null;
+  error: string | null;
   loading: boolean;
   hour: number;
   metric: Metric;
@@ -28,7 +29,7 @@ interface Props {
 }
 
 /** 0-48 h forecast scrubber. Bars show how much of the corridor is at High risk or worse each hour. */
-export function ForecastBar({ heatmap, loading, hour, metric, onHour, onMetric }: Props) {
+export function ForecastBar({ heatmap, loading, error, hour, metric, onHour, onMetric }: Props) {
   const [playing, setPlaying] = useState(false);
   const hours = heatmap?.hours ?? 48;
   const summary = useMemo(() => (heatmap ? hourlySummary(heatmap, metric) : []), [heatmap, metric]);
@@ -49,7 +50,7 @@ export function ForecastBar({ heatmap, loading, hour, metric, onHour, onMetric }
       </button>
       <div className="forecast-clock">
         <strong>{when ? clock.format(when) : "Forecast"}</strong>
-        <span>{loading ? "Loading weather…" : heatmap ? `+${hour} h` : "Find a route"}</span>
+        <span>{loading ? "Loading weather…" : error ? "Weather map unavailable" : heatmap ? `+${hour} h` : "Find a route"}</span>
       </div>
       <div className="timeline">
         <div className="bars" aria-hidden>

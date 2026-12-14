@@ -1,3 +1,5 @@
+import itertools
+
 import pytest
 
 from planner.services import geo
@@ -99,7 +101,7 @@ def test_checkpoints_every_interval_including_ends(interval):
     miles = [c.mile for c in checkpoints]
     assert miles[0] == 0
     assert miles[-1] == pytest.approx(120, abs=0.2)
-    assert all(b - a == pytest.approx(interval, abs=0.2) for a, b in zip(miles[:-2], miles[1:-1]))
+    assert all(b - a == pytest.approx(interval, abs=0.2) for a, b in itertools.pairwise(miles[:-1]))
     assert miles[-1] - miles[-2] <= interval + 0.2
 
 
@@ -166,10 +168,13 @@ def test_overlap_ratio_identical_and_disjoint():
 
 # --- Detour spurs -------------------------------------------------------------
 
+
 def _route_from(points: list[tuple[float, float]], mph: float = 60) -> RouteGeometry:
     miles = geo.cumulative_miles([list(p) for p in points])
     seconds = [m / mph * 3600 for m in miles]
-    return RouteGeometry([list(p) for p in points], seconds, distance_mi=miles[-1], duration_s=seconds[-1], road_names=[])
+    return RouteGeometry(
+        [list(p) for p in points], seconds, distance_mi=miles[-1], duration_s=seconds[-1], road_names=[]
+    )
 
 
 def _walk(start, bearing, miles, step=0.25):

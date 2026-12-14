@@ -12,7 +12,6 @@ dependencies = [
     "httpx>=0.29.0",
     "python-dotenv>=1.2.4",
     "redis>=5",
-    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]
@@ -24,3 +23,11 @@ dev = [
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+ignore = ["RUF012"]

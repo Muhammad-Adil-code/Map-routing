@@ -10,7 +10,7 @@ import { MapView, type HeatStyle } from "./map/MapView";
 import type { Theme } from "./map/styles";
 
 export default function App() {
-  const { status, error, plan, heatmap, heatmapLoading, trip, run } = useTripPlanner();
+  const { status, error, plan, heatmap, heatmapLoading, heatmapError, trip, run } = useTripPlanner();
   const [editing, setEditing] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hour, setHour] = useState(0);
@@ -87,7 +87,7 @@ export default function App() {
         <ThemeSwitch theme={theme} onChange={setTheme} />
         {plan && <MapLayers metric={metric} heatStyle={heatStyle} onHeatStyle={setHeatStyle} effects={effects} onEffects={setEffects} />}
         {status === "planning" && <div className="map-card planning">Finding routes and forecasts…</div>}
-        {plan && <ForecastBar heatmap={heatmap} loading={heatmapLoading} hour={hour} metric={metric} onHour={setHour} onMetric={setMetric} />}
+        {plan && <ForecastBar heatmap={heatmap} loading={heatmapLoading} error={heatmapError} hour={hour} metric={metric} onHour={setHour} onMetric={setMetric} />}
       </main>
     </div>
   );
