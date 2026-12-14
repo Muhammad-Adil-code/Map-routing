@@ -1,5 +1,8 @@
 # Weather-Aware Truck Routing
 
+**Live app: https://map-routing-five.vercel.app/**
+
+
 A React + Django app that helps a truck driver choose the safest route between two places, based on the forecast weather along each route, the load weight and the travel time.
 
 Enter an origin, a destination, a departure time and a load. The app finds three truck routes, checks the forecast at checkpoints every 10, 25 or 50 miles **for the time the truck will actually be there**, scores each checkpoint against the risk and load rules, and recommends a route. Routes, checkpoints, ETAs and a 0–48 hour corridor weather map are shown together on the map.
